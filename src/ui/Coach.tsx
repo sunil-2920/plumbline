@@ -124,14 +124,14 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
 }
 
 /** One exercise from the plan. Does the left side, then the right, then reviews. */
-export function Coach({ id, unsteady, onExit }: { id: CoachId; unsteady: boolean; onExit: () => void }) {
+export function Coach({ id, unsteady, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; onExit: () => void; /** After every set. */ onSet?: (side: Side, sum: SetSummary) => void; onHurt?: () => void }) {
   const spec = COACHED[id]!, total = spec.sides ? 2 : 1, voice = useRef(new Voice())
   const [turn, setTurn] = useState(0) // counts up through left, right, left, right
   const [sets, setSets] = useState<DoneSet[]>([])
   const [review, setReview] = useState(false)
   const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : ''
   const end = (sum: SetSummary) => {
-    setSets(old => [...old, { side: sideName, sum }])
+    setSets(old => [...old, { side: sideName, sum }]); onSet?.(side, sum)
     if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
     voice.current.say(!sum.done && !sum.missed ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
     setReview(true)
@@ -140,7 +140,7 @@ export function Coach({ id, unsteady, onExit }: { id: CoachId; unsteady: boolean
   return <CoachStage set={{ id, side, intro: turn === 0 ? 9000 : 7000 }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
     step={`${spec.sides ? `${sideName === 'left' ? 'Left' : 'Right'} side, set ` : 'Set '}${Math.floor(turn / total) + 1}`}
     hurt={back => <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
-      <button className="primary" onClick={onExit}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
+      <button className="primary" onClick={() => { onHurt?.(); onExit() }}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
     overlay={review && <><SetReview name={INFO[id].name} sets={sets} blind={spec.blind} />
       <div className="row"><button className="primary" onClick={() => { setTurn(turn + 1); setReview(false) }}>Do another set</button><button onClick={onExit}>Finish</button></div></>} />
 }

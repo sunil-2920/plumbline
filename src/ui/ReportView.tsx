@@ -7,7 +7,7 @@ import { isCoached } from '../coach/coach'
 import { ExerciseSteps } from './ExerciseSteps'
 import { TRACKED, type Visit } from './history'
 
-export function ReportView({ results, before, onRedo, onHome, onCoach }: { onCoach: (id: ExerciseId) => void; results: CheckResult[]; before?: Visit; onRedo: (ids: CheckId[]) => void; onHome: () => void }) {
+export function ReportView({ results, before, onRedo, onHome, onCoach, onDaily, hasDaily }: { /** Makes this plan the daily one. */ onDaily: (plan: { id: ExerciseId; why: string }[]) => void; hasDaily: boolean; onCoach: (id: ExerciseId) => void; results: CheckResult[]; before?: Visit; onRedo: (ids: CheckId[]) => void; onHome: () => void }) {
   const [r] = useState(() => buildReport(results))
   const shots = new Map(results.map(x => [x.id, x.snapshot]))
   const used = new Set<string>()
@@ -36,6 +36,8 @@ export function ReportView({ results, before, onRedo, onHome, onCoach }: { onCoa
 
       {r.plan.length > 0 && <section>
         <h2 className="big">Your plan</h2>
+        <p><button className="primary" onClick={() => onDaily(r.plan)}>Make this my daily plan</button></p>
+        <p className="quiet">Shows what to do each day, with rest days, streaks and progress.{hasDaily && ' It replaces your current daily plan. Your streak stays.'}</p>
         <p>Do these for two weeks, then repeat the check. A mild stretch is fine. Stop if anything hurts.</p>
         {r.plan.some(p => isCoached(p.id)) && <p>Pick “Coach me” to do an exercise on camera. The app counts, watches your form and tells you what to fix.</p>}
         <ul className="plan">{r.plan.map(p => { const x = EXERCISES[p.id]; return (

@@ -63,3 +63,10 @@ footer { margin-top:2.5rem } footer button { margin:0 .6rem .5rem 0 }
   .live { grid-template:1fr/1fr 250px } .panel { display:flex; flex-direction:column; max-height:none; padding:.8rem } .panel > * { flex:none; order:2 } .panel > .step,.panel > h1 { order:0 } .panel > .controls { order:1 } .panel h1 { font-size:1.4rem } .panel > .figure,.panel > .demo { width:110px; margin:auto }
   .cue { font-size:1.5rem }
 }
+.card { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; align-items:center; justify-content:space-between; background:var(--card); border-radius:10px; padding:.6rem 1.2rem; margin:1.2rem 0 1rem } .card p { margin:0 }
+.pitch > button { margin-bottom:.5rem }
+.streak { display:flex; gap:1rem; align-items:center; margin:1rem 0 } .streak p { margin:0 } .streak .num { font:600 4.6rem/.85 "Barlow Condensed",sans-serif; color:var(--accent); font-variant-numeric:tabular-nums }
+.notice.good { background:#d6e4e7 } .today .big-go { margin:.4rem 0 .6rem; font-size:1.1rem } .today .plan > li { scroll-margin-top:1rem } .today .plan > li.ok { background:#dfe9eb } .plan .row { margin-top:1rem }
+.cal { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; max-width:420px; margin:1rem 0 .4rem } .wd { text-align:center; color:var(--soft); font-size:.92rem }
+.day { display:grid; place-items:center; aspect-ratio:1; border-radius:8px; border:1.5px solid transparent; font-variant-numeric:tabular-nums } .day.done { background:var(--ink); color:#fff; font-weight:600 } .day.rest { background:#d3dfe2 } .day.missed { border-color:#9fb2b7; border-style:dashed } .day.before,.day.later { color:#6d8389 } .day.now { outline:3px solid var(--accent); outline-offset:1px }
+.key { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem } .key .day { width:18px; border-radius:5px } .key .day + .day,.key .day:not(:first-child) { margin-left:.7rem }

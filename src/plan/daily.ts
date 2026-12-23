@@ -1,0 +1,114 @@
+import { EXERCISES, type ExerciseId } from '../analysis/exercises'
+import { COACHED, isCoached } from '../coach/coach'
+
+export interface Item { id: ExerciseId; why: string }
+/** A plan and the day it began. Older ones are kept so that past days are judged by the plan of that time. */
+export interface Programme { from: string; items: Item[]; /** Left out because it hurt, or by choice. */ out: ExerciseId[]; unsteady: boolean }
+/** One exercise on one day. `left` and `right` count sets; exercises without sides only use `left`. */
+export interface Done { left: number; right: number; good: number; bad: number; ticked?: boolean }
+export type Days = Record<string, Partial<Record<ExerciseId, Done>>>
+
+/** Exercises that keep a streak going on a normal day. Small enough for a bad day. */
+export const KEEP = 2
+export const RETEST_DAYS = 14
+export const ONE_LEG: ExerciseId[] = ['singleLeg', 'miniSquat', 'stepDown']
+export const STARTER: Item[] = (['kneeToWall', 'wallAngel', 'sideStretch', 'gobletSquat', 'hinge'] as ExerciseId[]).map(id => ({ id, why: 'A gentle general start, until a check shows what suits you' }))
+
+const PLANS = 'plumbline.daily', DAYS = 'plumbline.days'
+const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') } catch { return null } }
+const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private browsing: it lasts until the page closes */ } }
+const real = (id: unknown): id is ExerciseId => typeof id === 'string' && Object.hasOwn(EXERCISES, id)
+export function loadProgrammes(): Programme[] {
+  const v = read(PLANS)
+  if (!Array.isArray(v)) return []
+  return v.filter(p => p && /^\d{4}-\d\d-\d\d$/.test(p.from) && Array.isArray(p.items)).map(p => ({ from: p.from, items: p.items.filter((i: Item) => real(i?.id)), out: (Array.isArray(p.out) ? p.out : []).filter(real), unsteady: !!p.unsteady }))
+}
+export const saveProgrammes = (p: Programme[]) => write(PLANS, p.slice(-20))
+export function loadDays(): Days { const v = read(DAYS); return v && typeof v === 'object' && !Array.isArray(v) ? v as Days : {} }
+export const saveDays = (d: Days) => write(DAYS, Object.fromEntries(Object.entries(d).sort(([a], [b]) => (a < b ? -1 : 1)).slice(-400)))
+export const clearDaily = () => { try { localStorage.removeItem(PLANS); localStorage.removeItem(DAYS) } catch { /* nothing stored */ } }
+
+/** The calendar day where the person is, not in UTC. */
+export const dayOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+/** Midday, so clock changes never move a date. */
+export const dateOf = (day: string) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d, 12) }
+export const shift = (day: string, n: number) => { const d = dateOf(day); d.setDate(d.getDate() + n); return dayOf(d) }
+export const between = (a: string, b: string) => Math.round((dateOf(b).getTime() - dateOf(a).getTime()) / 86400000)
+
+export function begin(all: Programme[], items: Item[], today: string, unsteady: boolean): Programme[] {
+  const next = { from: today, items: items.filter(i => !(unsteady && ONE_LEG.includes(i.id))), out: [], unsteady }
+  return [...all.filter(p => p.from < today), next]
+}
+export const planOn = (all: Programme[], day: string) => all.filter(p => p.from <= day).at(-1)
+export const leaveOut = (all: Programme[], id: ExerciseId, out: boolean) => all.map((p, i) => (i < all.length - 1 ? p : { ...p, out: out ? [...new Set([...p.out, id])] : p.out.filter(x => x !== id) }))
+
+export const setsOf = (id: ExerciseId) => Number(/^(\d+) (?:sets|holds)/.exec(EXERCISES[id].dose)?.[1] ?? 1)
+const everyDay = (id: ExerciseId) => /daily/.test(EXERCISES[id].dose)
+/** What is due on a day. Strength and control work falls on days 1, 3 and 5 of each week of the plan, with rest between. */
+export function due(all: Programme[], day: string): Item[] {
+  const p = planOn(all, day)
+  if (!p) return []
+  const strong = [0, 2, 4].includes(between(p.from, day) % 7)
+  return p.items.filter(i => !p.out.includes(i.id) && (strong || everyDay(i.id)))
+}
+
+/** Rough time for the full dose, with short rests. */
+export function minutes(items: Item[]) {
+  const secs = items.reduce((n, { id }) => {
+    const d = EXERCISES[id].dose, hold = Number(/(\d+) s\b/.exec(d)?.[1] ?? 0), reps = Number(/sets of (\d+)/.exec(d)?.[1] ?? 0)
+    const one = /^\d+ holds/.test(d) ? hold : reps * (hold || 4)
+    return n + setsOf(id) * (one * (/each (side|way)/.test(d) ? 2 : 1) + 20)
+  }, 0)
+  return Math.max(1, Math.round(secs / 60))
+}
+
+const none = (): Done => ({ left: 0, right: 0, good: 0, bad: 0 })
+/** Adds a coached set. Trying counts, even with form to fix, but barely starting does not. */
+export function addSet(days: Days, day: string, id: ExerciseId, side: 'L' | 'R', set: { done: number; missed: number; target: number }): Days {
+  if ((set.done + set.missed) * 2 < set.target) return days
+  const d = { ...none(), ...days[day]?.[id] }, k = side === 'R' ? 'right' : 'left'
+  return { ...days, [day]: { ...days[day], [id]: { ...d, [k]: d[k] + 1, good: d.good + set.done, bad: d.bad + set.missed } } }
+}
+export function tick(days: Days, day: string, id: ExerciseId): Days {
+  const d = { ...none(), ...days[day]?.[id] }
+  return { ...days, [day]: { ...days[day], [id]: { ...d, ticked: !d.ticked } } }
+}
+/** Whole sets done: with two sides, both must be done. */
+export const setsDone = (id: ExerciseId, d?: Done) => (!d ? 0 : d.ticked ? setsOf(id) : isCoached(id) && COACHED[id]!.sides ? Math.min(d.left, d.right) : d.left)
+export const isDone = (id: ExerciseId, d?: Done) => setsDone(id, d) > 0
+export const doneOn = (days: Days, day: string) => (Object.keys(days[day] ?? {}) as ExerciseId[]).filter(id => real(id) && isDone(id, days[day][id]))
+
+export type Mark = 'done' | 'rest' | 'missed' | 'open' | 'before'
+/** How a day went. `workouts` holds the days with a logged workout, which count as well. */
+export function markOf(all: Programme[], days: Days, workouts: Set<string>, day: string, today: string): Mark {
+  const n = doneOn(days, day).length, want = due(all, day).length
+  if (workouts.has(day) || (n > 0 && n >= Math.min(KEEP, want || 1))) return 'done'
+  if (day > today || day === today) return want ? 'open' : planOn(all, day) ? 'rest' : 'before'
+  return !planOn(all, day) ? 'before' : want ? 'missed' : 'rest'
+}
+
+export interface Streak { now: number; best: number; /** Whether the week's free day is used up. */ used: boolean }
+/** Counts active days. Rest days are skipped, and one missed day in any seven is forgiven. */
+export function streak(all: Programme[], days: Days, workouts: Set<string>, today: string): Streak {
+  const first = [all[0]?.from, ...Object.keys(days), ...workouts].filter(d => d && d <= today).sort()[0]
+  if (!first) return { now: 0, best: 0, used: false }
+  let now = 0, best = 0, free = ''
+  for (let d = first; d <= today; d = shift(d, 1)) {
+    const m = markOf(all, days, workouts, d, today)
+    if (m === 'done') best = Math.max(best, ++now)
+    else if (m === 'missed' || m === 'before') {
+      if (free && between(free, d) < 7) { now = 0; free = '' } else if (now) free = d
+    }
+  }
+  return { now, best, used: now > 0 && !!free && between(free, today) < 7 }
+}
+
+/** Good-form share on the first and latest day of each coached exercise. */
+export function formChange(days: Days) {
+  const seen = new Map<ExerciseId, { day: string; share: number }[]>()
+  for (const day of Object.keys(days).sort()) for (const id of Object.keys(days[day]) as ExerciseId[]) {
+    const d = days[day][id]!
+    if (real(id) && d.good + d.bad > 0) seen.set(id, [...(seen.get(id) ?? []), { day, share: Math.round(100 * d.good / (d.good + d.bad)) }])
+  }
+  return [...seen].map(([id, s]) => ({ id, times: s.length, first: s[0], last: s.at(-1)! }))
+}
