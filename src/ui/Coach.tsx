@@ -7,8 +7,9 @@ import { drawBody, LIVE_STYLE } from '../pose/draw'
 import { FrameSmoother } from '../pose/oneEuro'
 import type { Frame, Side } from '../pose/types'
 import { SetReview, type DoneSet } from './SetReview'
-import { SIM, useCamera } from './camera'
+import { drawTracked, SIM, useCamera } from './camera'
 import { Figure } from './Figure'
+import { Tracker } from './Tracker'
 import { Voice } from './voice'
 
 export interface StageSet { id: CoachId; side: Side; target?: number; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
@@ -21,7 +22,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
   const { id, side, target, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
   const canvas = useRef<HTMLCanvasElement>(null), stopEarly = useRef<() => void>(() => {}), ended = useRef(onEnd)
   ended.current = onEnd
-  const { video, source, user, setUser, ready, error, retry, fail } = useCamera()
+  const { mode, switchMode, video, source, user, setUser, ready, error, retry, fail } = useCamera()
   const [attempt, setAttempt] = useState(0)
   const [paused, setPaused] = useState<false | 'pause' | 'hurt'>(false)
   const [sound, setSound] = useState(voice.current.on)
@@ -34,7 +35,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     if (!ready || paused || review) return
     const coach = makeCoach(id, side, target), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current
     const cv = canvas.current!, ctx = cv.getContext('2d')!
-    let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, failed = 0, corrected = -Infinity
+    let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, wide: boolean | null = null, failed = 0, corrected = -Infinity
     const t0 = performance.now()
     v.say(say ?? coach.check.say)
     const end = () => {
@@ -53,6 +54,10 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
       else {
         if (el.currentTime === seenTime) return // no new picture yet
         seenTime = el.currentTime
+        // Turning the phone changes every position, so start again from the new picture.
+        const lies = el.videoWidth > el.videoHeight
+        if (wide !== null && lies !== wide) { cancelAnimationFrame(raf); setStatus(null); setAttempt(n => n + 1); return }
+        wide = lies
         try { raw = source.current?.detect(el, t) ?? null; failed = 0 } catch (e) { if (++failed > 20) { cancelAnimationFrame(raf); fail(e) } return }
       }
       const f = raw && smooth.next(run.prepare(raw)), s = run.update(t, f)
@@ -60,6 +65,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
       const w = SIM ? 1280 : el.videoWidth, h = SIM ? 720 : el.videoHeight
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
       ctx.clearRect(0, 0, w, h)
+      if (!SIM) drawTracked(ctx, source.current, w, h, user)
       if (f) drawBody(ctx, f, like, { ...LIVE_STYLE, ...(s.bad ? { bone: '#ff7a3d', dot: '#ff7a3d' } : {}), mirror: user && !SIM })
 
       if (s.phase === 'setup' && !s.ok) v.say(s.message, 5000)
@@ -100,7 +106,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     <aside className="panel" hidden={review}>
       <p className="step">{step}</p>
       <h1>{x.name}</h1>
-      <Figure detail id={like} exercise={id} side={side} label={`Demonstration: ${text.todo}`} />
+      <Figure detail id={like} exercise={id} side={side} calm={!SIM && (status?.phase === 'countdown' || status?.phase === 'record')} label={`Demonstration: ${text.todo}`} />
       <p><b>Get ready.</b> {text.setup}</p>
       <p><b>Then.</b> {text.todo}</p>
       <div className="controls">
@@ -112,6 +118,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
         {!SIM && <button onClick={() => { setStatus(null); setUser(!user) }} disabled={review}>Flip camera</button>}
         <button onClick={onExit}>Exit</button>
       </div>
+      {!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { setStatus(null); switchMode() }} />}
     </aside>
   </div>
 }

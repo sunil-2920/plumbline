@@ -39,3 +39,6 @@ Only good repetitions count, and a hold's timer only runs while the form is good
 
 ## The 3D person
 `src/figure/` draws the demonstrations with plain WebGL and no extra library. `shape.ts` models the body once from simple solids, `pose.ts` bends it using the 3D points from `src/sim/body.ts`, `scene.ts` holds each exercise's angle, props, muscles and usual mistake, and `render.ts` draws it. All figures share one WebGL picture. Browsers without WebGL get the stick figure.
+
+## Phones
+The tracker works on a 640-pixel upright copy of each camera picture. When a device needs over 45 ms a picture, the screen shows that same picture, so the lines stay on the body. The panel shows the speed and offers mode B, which runs the tracker on the main processor instead of the graphics chip.

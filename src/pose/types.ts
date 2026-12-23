@@ -25,7 +25,15 @@ export function sidePts(f: Frame, s: Side) {
 }
 
 /** Anything that can turn a camera picture into a body. Swap the tracker by writing another one of these. */
+/** Where the tracker runs: the graphics chip, or the main processor. */
+export type TrackerMode = 'GPU' | 'CPU'
 export interface PoseSource {
+  readonly mode: TrackerMode
+  /** Usual time for one picture, and how many were tracked. */
+  readonly ms: number
+  readonly count: number
+  /** The picture the latest result belongs to. */
+  readonly picture: HTMLCanvasElement
   detect(video: HTMLVideoElement, t: number): Frame | null
   close(): void
 }

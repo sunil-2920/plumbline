@@ -5,8 +5,9 @@ import { drawBody, LIVE_STYLE } from '../pose/draw'
 import { FrameSmoother } from '../pose/oneEuro'
 import type { Frame } from '../pose/types'
 import { simulate } from '../sim/body'
-import { SIM, useCamera } from './camera'
+import { drawTracked, SIM, useCamera } from './camera'
 import { Figure } from './Figure'
+import { Tracker } from './Tracker'
 import { Voice } from './voice'
 
 /** The instruction without its countdown. */
@@ -14,7 +15,7 @@ const cue = (s: Status) => s.message.split(',')[0]
 
 export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: CheckResult[]) => void; onExit: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const { video, source, user, setUser, ready, error, retry, fail } = useCamera()
+  const { mode, switchMode, video, source, user, setUser, ready, error, retry, fail } = useCamera()
   const voice = useRef(new Voice())
   const results = useRef<CheckResult[]>([])
   const [index, setIndex] = useState(0)
@@ -36,7 +37,7 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
     const run = new CheckRunner(check, index === 0 ? 8000 : 7000), smooth = new FrameSmoother(), v = voice.current
     const cv = canvas.current!, ctx = cv.getContext('2d')!
     let raf = 0, snapshot: string | undefined, best: HTMLCanvasElement | null = null
-    let prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, failed = 0
+    let prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, wide: boolean | null = null, failed = 0
     const t0 = performance.now()
     v.say(check.say)
 
@@ -49,6 +50,10 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
       else {
         if (el.currentTime === seenTime) return // no new picture yet
         seenTime = el.currentTime
+        // Turning the phone changes every position, so start again from the new picture.
+        const lies = el.videoWidth > el.videoHeight
+        if (wide !== null && lies !== wide) { cancelAnimationFrame(raf); setStatus(null); setAttempt(n => n + 1); return }
+        wide = lies
         try { raw = source.current?.detect(el, t) ?? null; failed = 0 } catch (e) {
           if (++failed > 20) { cancelAnimationFrame(raf); fail(e) }
           return
@@ -61,13 +66,14 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
       const w = SIM ? 1280 : el.videoWidth, h = SIM ? 720 : el.videoHeight
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
       ctx.clearRect(0, 0, w, h)
+      if (!SIM) drawTracked(ctx, source.current, w, h, user)
       if (f) drawBody(ctx, f, check.id, { ...LIVE_STYLE, mirror: user && !SIM })
       if (f && s.peak) {
         best ??= document.createElement('canvas')
         best.width = Math.round(w / h * 540); best.height = 540
         const b = best.getContext('2d')!
         b.fillStyle = '#12333a'; b.fillRect(0, 0, best.width, best.height)
-        if (!SIM) b.drawImage(el, 0, 0, best.width, best.height)
+        if (!SIM && !drawTracked(b, source.current, best.width, best.height, false)) b.drawImage(el, 0, 0, best.width, best.height)
         b.scale(540 / h, 540 / h); drawBody(b, f, check.id, LIVE_STYLE)
       }
 
@@ -112,7 +118,7 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
       <aside className="panel">
         <p className="step">{index + 1} of {ids.length}</p>
         <h1>{check.name}</h1>
-        <Figure id={check.id} label={`Demonstration: ${check.todo}`} />
+        <Figure id={check.id} calm={!SIM && (status?.phase === 'countdown' || status?.phase === 'record')} label={`Demonstration: ${check.todo}`} />
         <p><b>Get ready.</b> {check.setup}</p>
         <p><b>Then.</b> {check.todo}</p>
         <div className="controls">
@@ -124,6 +130,7 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
           {!SIM && <button onClick={() => { setStatus(null); setUser(!user) }}>Flip camera</button>}
           <button onClick={onExit}>Exit</button>
         </div>
+      {!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { setStatus(null); switchMode() }} />}
       </aside>
     </div>
   )

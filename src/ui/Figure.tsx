@@ -11,8 +11,10 @@ import type { CoachId as ExerciseId } from '../workout/moves'
 const PITCH = 0.16
 
 /** A 3D person who shows what to do. Drag to look from another side. With `detail`, it names the muscles and can show the usual mistake. */
-export function Figure({ id, label, exercise, side = 'L', detail = false }: { id: CheckId; label: string; exercise?: ExerciseId; side?: Side; detail?: boolean }) {
+export function Figure({ id, label, exercise, side = 'L', detail = false, calm = false }: { /** Holds still on phones, which need their graphics chip for the body tracker. */ calm?: boolean; id: CheckId; label: string; exercise?: ExerciseId; side?: Side; detail?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), turned = useRef(0), grabbed = useRef<number | null>(null)
+  const resting = useRef(false)
+  resting.current = calm && matchMedia('(pointer: coarse)').matches
   const [wrong, setWrong] = useState(false), mistake = exercise && MISTAKE[exercise]
   useEffect(() => { setWrong(false); turned.current = 0 }, [id, exercise, side])
   const bad = wrong && !!mistake, names = sceneFor(id, exercise, side).names
@@ -23,7 +25,7 @@ export function Figure({ id, label, exercise, side = 'L', detail = false }: { id
     const paint = (ms: number) => {
       raf = requestAnimationFrame(paint)
       // Nothing is drawn while out of sight, and 30 pictures a second leaves room for the body tracker.
-      if (!seen || !el.clientWidth || ms - last < 30) return
+      if (!seen || (resting.current && last > 0) || !el.clientWidth || ms - last < 30) return
       last = ms
       const S = Math.min(900, Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)))
       if (el.width !== S) el.width = el.height = S

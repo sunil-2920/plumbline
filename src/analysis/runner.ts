@@ -21,6 +21,8 @@ export const framingProblem = (f: Frame | null, c: Check) => pictureProblem(f, c
 
 function pictureProblem(f: Frame | null, c: Check): string | null {
   if (!f) return 'Step into view'
+  // A lying body never fits an upright picture, however far back it is.
+  if (c.floor && f.w < f.h) return 'Turn your phone sideways'
   const need = c.required(f)
   const inside = (i: number) => { const p = f.pts[i]; return p.x > 0 && p.x < f.w && p.y > f.h * 0.01 && p.y < f.h * 0.995 }
   const top = f.pts[LM.nose]
