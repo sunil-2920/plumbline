@@ -64,6 +64,25 @@ describe('bad form is caught, named and corrected', () => {
   })
 })
 
+describe('squat or hinge', () => {
+  /** Someone doing one movement while the app expects another. */
+  const instead = (want: ExerciseId, does: ExerciseId, body: Partial<Body>) => play(want, 'L', GOOD, (f, sec) => ({ ...simulateExercise(does, 'L', sec, { ...GOOD, ...body }, 1280, 720, 2), t: f.t }))
+  /** A squat that stops partway down. */
+  const part = (want: ExerciseId, u: number) => play(want, 'L', GOOD, (f, sec) => { const a = simulateExercise('squat', 'L', -1, GOOD), b = simulateExercise('squat', 'L', sec, GOOD, 1280, 720, 2); return { ...b, t: f.t, pts: b.pts.map((p, i) => ({ ...p, x: a.pts[i].x + (p.x - a.pts[i].x) * u, y: a.pts[i].y + (p.y - a.pts[i].y) * u })) } })
+  it.each(['hinge', 'rdl'] as const)('%s: squats never count, whatever the trunk does', id => {
+    for (const trunk of [25, 36, 50]) { const { sum, said } = instead(id, 'squat', { trunk }); expect(sum.done).toBe(0); if (trunk > 25) { expect(sum.voided).toBeGreaterThan(3); expect(said.some(x => x.includes('That’s a squat'))).toBe(true); expect(said).not.toContain('1') } }
+  })
+  it.each(['hinge', 'rdl'] as const)('%s: a half squat does not count either', id => expect(part(id, 0.6).sum.done).toBe(0))
+  it.each([[12, 60], [30, 55], [40, 70], [22, 45]])('a real hinge still counts with %i° of knee bend and %i° of lean', (rdlKnee, rdl) => {
+    for (const id of ['hinge', 'rdl'] as const) { const { sum } = instead(id, 'rdl', { rdlKnee, rdl }); expect(sum.voided).toBe(0); expect(sum.done).toBe(sum.target); expect(sum.tips).toEqual([]) }
+  })
+  it.each(['squat', 'gobletSquat'] as const)('%s: a hinge does not count as a squat', id => expect(instead(id, 'rdl', { rdlKnee: 20, rdl: 64 }).sum.done).toBe(0))
+  it('counts only the hinges in a mixed set', () => {
+    const { sum } = play('hinge', 'L', GOOD, (f, sec) => ({ ...simulateExercise(sec > 0 && Math.floor(sec / 3.4) % 2 ? 'squat' : 'rdl', 'L', sec, GOOD, 1280, 720, 2), t: f.t }))
+    expect(sum.done).toBeGreaterThan(8); expect(sum.voided).toBeGreaterThan(7); expect(sum.clean).toBe(sum.done)
+  })
+})
+
 describe('workout sets', () => {
   it.each([['pushup', { pushElbow: 125 }, 'shallow'], ['press', { pressTop: 120 }, 'short'], ['curl', { curlTop: 85 }, 'short'], ['plank', { sag: 24 }, 'sag'], ['plank', { sag: -36 }, 'pike']] as [ExerciseId, Partial<Body>, string][])('%s %o', (id, bad, fault) => {
     expect(play(id, 'L', { ...GOOD, ...bad }).sum.tips.map(t => t.id)).toEqual([fault])

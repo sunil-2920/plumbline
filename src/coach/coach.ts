@@ -13,6 +13,8 @@ interface Fault {
   /** `live` faults are judged on every frame, `end` faults once per repetition from its deepest reading. */
   at: 'live' | 'end'
   when: (r: Reading) => boolean
+  /** It was a different movement, so the repetition does not count at all. */
+  voids?: boolean
 }
 interface Common {
   /** The check whose camera view, drawing and demo figure this exercise shares. */
@@ -44,6 +46,9 @@ type Spec = RepSpec | HoldSpec
 const other = (s: Side): Side => (s === 'L' ? 'R' : 'L')
 const at = (base: Frame[], g: (f: Frame) => number) => median(base.map(g))
 const slow: Fault = { id: 'fast', at: 'end', when: r => r.lowerMs < 700, cue: 'Slower on the way down', tip: 'Take about 3 seconds to lower. Slow repetitions build more control.' }
+/** Hinging folds the hips while the knees stay nearly still. Squatting bends the knees at least as much as the trunk tips, even in a half squat. */
+const squatting: Fault = { id: 'knee', at: 'live', voids: true, /* Tipping far forward on straight legs can briefly read as 50° of knee bend, so the plain limit stays well above that. */ when: r => r.knee > 70 || (r.knee > 35 && r.knee > r.v * 1.1), cue: 'That’s a squat. Hips back, not down', tip: 'Some repetitions were squats, so they didn’t count. Keep your knees almost still and send your hips straight back, as if closing a car door behind you.' }
+const hinging: Fault = { id: 'hinge', at: 'end', voids: true, when: r => r.depth < 42 && r.trunk > 42, cue: 'Bend your knees and sit down', tip: 'Some repetitions were bows, not squats, so they didn’t count. Bend your knees and sit down between your heels.' }
 /** For lifts where the weight comes down in the second half. */
 const drop: Fault = { id: 'fast', at: 'end', when: r => r.backMs < 450, cue: 'Lower it slowly', tip: 'You let the weight drop. Take about 2 seconds to lower it.' }
 
@@ -97,6 +102,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
       return { v: (at(base, b => ankles(b).y - hips(b).y) - (ankles(f).y - hips(f).y)) / leg * 100, depth: 180 - angleAt(p.hip, p.knee, p.ankle), trunk: lean(p.hip, p.shoulder, facing(base[0])) }
     },
     faults: [
+      hinging,
       { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Chest up', tip: 'You leaned a long way forward. Keep your chest facing ahead, and lighten any weight you’re holding.' },
       { id: 'shallow', at: 'end', when: r => r.depth < 78, cue: 'Go a little lower if you can', tip: 'Your squats were shallow. Go lower if you can keep control.' },
       slow,
@@ -132,7 +138,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
       return { v: lean(p.hip, p.shoulder, d) - at(base, b => lean(sidePts(b, s).hip, sidePts(b, s).shoulder, d)), knee: 180 - angleAt(p.hip, p.knee, p.ankle), out: (p.wrist.x - p.ankle.x) * d / legLength(base) * 100 }
     },
     faults: [
-      { id: 'knee', at: 'live', when: r => r.knee > 55, cue: 'Hips back, not down', tip: 'It turned into a squat. Keep a small knee bend and send your hips backward.' },
+      squatting,
       { id: 'out', at: 'live', when: r => r.v > 25 && r.out > 32, cue: 'Keep the weight close to your legs', tip: 'The weight drifted forward, which loads your back. Slide it down your legs.' },
       { id: 'shallow', at: 'end', when: r => r.v < 35, cue: 'Tip a little further if your back stays flat', tip: 'Tip further forward until your hamstrings tighten, but only while your back stays flat.' },
       slow,
@@ -189,6 +195,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
       return { v: (at(base, b => ankles(b).y - hips(b).y) - (ankles(f).y - hips(f).y)) / leg * 100, depth: 180 - angleAt(p.hip, p.knee, p.ankle), trunk: lean(p.hip, p.shoulder, facing(base[0])) }
     },
     faults: [
+      hinging,
       { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Lift your chest', tip: 'You leaned a long way forward. Reach your arms out and keep your chest facing ahead.' },
       { id: 'shallow', at: 'end', when: r => r.depth < 62, cue: 'Go a little lower if it’s comfortable', tip: 'Go a little lower if it’s comfortable, until you touch the chair.' },
       slow,
@@ -222,7 +229,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
       return { v: lean(p.hip, p.shoulder, d) - at(base, b => lean(sidePts(b, s).hip, sidePts(b, s).shoulder, d)), knee: 180 - angleAt(p.hip, p.knee, p.ankle) }
     },
     faults: [
-      { id: 'knee', at: 'live', when: r => r.knee > 55, cue: 'Bend your knees less, push your hips back', tip: 'It turned into a squat. Keep a small knee bend and send your hips backward.' },
+      squatting,
       { id: 'shallow', at: 'end', when: r => r.v < 32, cue: 'Tip a little further forward', tip: 'Tip further forward until your hamstrings tighten.' },
       slow,
     ],
@@ -283,7 +290,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
   },
 }
 
-export interface SetSummary { mode: 'reps' | 'hold'; /** Repetitions, or seconds held. */ done: number; target: number; /** Repetitions, or seconds, with nothing to correct. */ clean: number; tips: { id: string; tip: string; count: number }[]; easier?: string }
+export interface SetSummary { mode: 'reps' | 'hold'; /** Repetitions that were a different movement. */ voided: number; /** Repetitions, or seconds held. */ done: number; target: number; /** Repetitions, or seconds, with nothing to correct. */ clean: number; tips: { id: string; tip: string; count: number }[]; easier?: string }
 export const isCoached = (id: ExerciseId) => id in COACHED
 
 /** ms: how long a problem must last, the gap between any two cues, and the gap before repeating one. */
@@ -320,7 +327,7 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number): { check:
   const known = CHECKS.find(c => c.id === spec.like(side))
   const like: Pick<Check, 'id' | 'name' | 'view' | 'required' | 'ready'> = known ?? { id: spec.like(side) as CheckId, name: id, view: spec.view!, required: () => [] }
   const w = watcher(spec.faults)
-  const sum: SetSummary = { mode: spec.mode, done: 0, clean: 0, target: spec.mode === 'reps' ? spec.count : spec.seconds, tips: [] }
+  const sum: SetSummary = { mode: spec.mode, done: 0, voided: 0, clean: 0, target: spec.mode === 'reps' ? spec.count : spec.seconds, tips: [] }
 
   const repCoach = (sp: RepSpec) => (base: Frame[]): Recorder => {
     let start = 0, lastRep = 0, away = 0, backAt = 0, from = Infinity, top = base[0], rep: { t0: number; low: number; r: Reading; faults: Set<string>; ok: boolean } | null = null, nagged = -Infinity, praise = 0
@@ -330,7 +337,7 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number): { check:
         if (!start) start = f.t
         const r = sp.read(f, base, rep ? top : f, side)
         const label = () => message || `${sum.done} of ${sp.count}`
-        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || f.t - start > Math.max(150000, sp.count * 12000) || over(f), ...o })
+        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || sum.voided >= sp.count || f.t - start > Math.max(150000, sp.count * 12000) || over(f), ...o })
         // Stopping short of the target is normal, so a pause or getting out of position ends the set.
         away = spec.inPose && !spec.inPose(f) ? away || f.t : 0
         const over = (g: Frame) => sum.done > 0 && ((!rep && g.t - lastRep > 15000) || (away > 0 && g.t - away > 2500))
@@ -359,6 +366,12 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number): { check:
           const deep = { ...rep.r, v: best, lowerMs: rep.low - rep.t0, backMs: backAt - rep.low }, faults = rep.faults, took = backAt - rep.t0
           rep = null; backAt = 0; from = Infinity; message = ''
           if (best < sp.min || took < 500) return out() // a wobble, not a repetition
+          const wrong = sp.faults.find(x => x.voids && (x.at === 'live' ? faults.has(x.id) : x.when(deep)))
+          if (wrong) {
+            sum.voided++; lastRep = f.t; w.add([wrong.id]); message = `Not counted. ${wrong.cue}`
+            const cue = w.talk(f.t, wrong)
+            return out({ say: cue ? `Not counted. ${cue}` : 'Not counted', bad: true })
+          }
           const ends = sp.faults.filter(x => x.at === 'end' && x.when(deep))
           ends.forEach(x => faults.add(x.id))
           sum.done++; lastRep = f.t; w.add(faults)
@@ -415,8 +428,8 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number): { check:
     },
     summary: () => {
       // One odd repetition can be a tracking blip, so it is corrected at the time but not reported as a habit.
-      const tips = w.tips().filter(t => spec.mode === 'hold' || t.count > 1 || sum.done < 3)
-      return { ...sum, tips, easier: spec.mode === 'reps' && sum.done >= 4 && sum.clean <= sum.done / 2 && tips.some(t => t.count >= 3 && t.id !== 'fast' && t.id !== 'shallow') ? spec.easier : spec.mode === 'hold' && (sum.done < sum.target / 2 || sum.clean < sum.done / 2) ? spec.easier : undefined }
+      const tips = w.tips().filter(t => spec.mode === 'hold' || t.count > 1 || sum.done < 3 || spec.faults.some(f => f.voids && f.id === t.id))
+      return { ...sum, tips, easier: spec.mode === 'reps' && sum.done + sum.voided >= 4 && sum.clean <= sum.done / 2 && tips.some(t => t.count >= 3 && t.id !== 'fast' && t.id !== 'shallow') ? spec.easier : spec.mode === 'hold' && (sum.done < sum.target / 2 || sum.clean < sum.done / 2) ? spec.easier : undefined }
     },
   }
 }
