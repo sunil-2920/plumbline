@@ -33,3 +33,6 @@ Limits were set from the real tracker on a drawn figure, not on people. Heel lif
 ## Workouts
 Six exercises (squat, push-up, plank, Romanian deadlift, overhead press, biceps curl) run through the same coach with sets, a rest timer and a weight log. `src/workout/` holds the exercise content and the log, which stays in the browser's localStorage.
 Limits come from the real tracker on a drawn figure with drawn dumbbells, not from people, barbells, racks or benches. Rounded backs, heels lifting, knees caving in from the side and an arching back in the press cannot be judged. Content needs review by a qualified trainer or physiotherapist.
+
+## What counts
+Only good repetitions count, and a hold's timer only runs while the form is good. A repetition with any fault in `src/coach/coach.ts` is named and not counted, unless the fault is `soft` (lowering too fast is only a reminder). Limits leave a margin above what good form reads with the real tracker, so nobody needs exact angles. `coach.test.ts` plays every exercise against every other movement and checks that none of them count.

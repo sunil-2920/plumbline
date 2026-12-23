@@ -53,7 +53,7 @@ export function Workout({ onExit }: { onExit: () => void }) {
   </main>
 }
 
-const Table = ({ sets }: { sets: LoggedSet[] }) => <table><thead><tr><th>Exercise</th><th>Done</th><th>Good form</th></tr></thead><tbody>{sets.map((s, i) => <tr key={i}><td>{MOVES[s.move].name}</td><td>{setText(s)}</td><td>{s.clean}{MOVES[s.move].unit === 's' ? ' s' : ''} of {s.done}{MOVES[s.move].unit === 's' ? ' s' : ''}</td></tr>)}</tbody></table>
+const Table = ({ sets }: { sets: LoggedSet[] }) => <table><thead><tr><th>Exercise</th><th>Counted</th><th>Not counted</th></tr></thead><tbody>{sets.map((s, i) => <tr key={i}><td>{MOVES[s.move].name}</td><td>{setText(s)}</td><td>{s.missed ?? '–'}{s.missed != null && MOVES[s.move].unit === 's' ? ' s' : ''}</td></tr>)}</tbody></table>
 
 /** Runs the sets in order with a timed rest between them, saving after every set. */
 function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: number) => void; plan: Plan; order: MoveId[]; onDone: (s: LoggedSet[]) => void }) {
@@ -69,10 +69,10 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
   const keep = (sets: LoggedSet[]) => { setDone(sets); if (!SIM && sets.length) saveSession({ date: date.current, sets }) }
   const start = () => { setLast(null); setTurn(turn + 1) }
   const rest = (sum: SetSummary) => {
-    const at = sum.done ? done.length : null
-    const sets = sum.done ? [...done, { move: now.id, done: sum.done, target: sum.target, clean: sum.clean, weight: m.weighted ? weights[now.id] : 0, unit: plan.unit }] : done
+    const at = sum.done || sum.missed ? done.length : null
+    const sets = sum.done || sum.missed ? [...done, { move: now.id, done: sum.done, target: sum.target, missed: sum.missed, weight: m.weighted ? weights[now.id] : 0, unit: plan.unit }] : done
     keep(sets)
-    const tip = !sum.done && !sum.voided ? 'I couldn’t see that set.' : sum.tips[0] ? sum.tips[0].tip : 'Good form.'
+    const tip = !sum.done && !sum.missed ? 'I couldn’t see that set.' : sum.tips[0] ? sum.tips[0].tip : 'Good form.'
     if (!next) voice.current.say(`${sum.done ? `${of(now.id, sum.done).replace(' s', ' seconds')}. ` : ''}${tip} That was the last set.`)
     else { voice.current.say(`${sum.done ? `${sum.done}. ` : ''}${tip} Rest for ${plan.rest} seconds.`); warned.current = false; setLeft(plan.rest); setUntil(Date.now() + plan.rest * 1000) }
     setLast({ sum, at })
@@ -89,7 +89,7 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
     return () => clearInterval(t)
   }, [resting, next, until])
 
-  const fix = (c: Partial<LoggedSet>) => { if (last?.at != null) keep(done.map((s, i) => (i === last.at ? { ...s, ...c, clean: Math.min(s.clean, c.done ?? s.done) } : s))) }
+  const fix = (c: Partial<LoggedSet>) => { if (last?.at != null) keep(done.map((s, i) => (i === last.at ? { ...s, ...c } : s))) }
   const drop = () => { // leave out what hurts, carry on with the rest
     const rest = queue.filter((q, i) => i <= turn || q.id !== now.id)
     if (rest.length > turn + 1) { setQueue(rest); setTurn(turn + 1) } else onDone(done)
@@ -103,9 +103,9 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
       <button className="primary" onClick={() => onDone(done)}>End the workout</button>{queue.slice(turn + 1).some(q => q.id !== now.id) && <button onClick={() => { back(); drop() }}>Skip to the next exercise</button>}<button onClick={back}>Pressed by mistake</button></>}
     overlay={last && <>
       {next ? <div className="resthead"><h1>Rest</h1><p className="clock" role="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p></div> : <h1>Last set done</h1>}
-      <p>{mine ? <><b>{m.name}, set {now.n}:</b> {mine.clean} of {of(now.id, mine.done)} with good form. {last.sum.tips[0]?.tip ?? 'Nothing the camera can see needed correcting.'}</> : last.sum.voided ? <>None of those counted. {last.sum.tips[0]?.tip}</> : <>I couldn’t see that set, so it isn’t in your log. Check that your whole body is in the picture.</>}</p>
+      <p>{mine ? <><b>{m.name}, set {now.n}:</b> {of(now.id, mine.done)} counted{last.sum.missed ? `, ${last.sum.missed}${m.unit === 's' ? ' s' : ''} not counted` : ''}. {last.sum.tips[0]?.tip ?? 'Nothing the camera can see needed correcting.'}</> : <>I couldn’t see that set, so it isn’t in your log. Check that your whole body is in the picture.</>}</p>
       {last.sum.easier && <p className="notice"><b>Consider making it easier.</b> {last.sum.easier}</p>}
-      {mine && <div className="row"><Stepper label="Done" value={mine.done} step={1} min={1} max={300} unit={m.unit === 's' ? ' s' : ''} onChange={v => fix({ done: v })} />
+      {mine && <div className="row"><Stepper label="Counted" value={mine.done} step={1} min={0} max={300} unit={m.unit === 's' ? ' s' : ''} onChange={v => fix({ done: v })} />
         {m.weighted && <Stepper label="Weight used" value={mine.weight} step={plan.unit === 'kg' ? 1 : 2.5} min={0} max={500} unit={` ${plan.unit}`} onChange={v => { fix({ weight: v }); setWeights({ ...weights, [now.id]: v }); onWeight(now.id, v) }} />}</div>}
       {next && <p><b>Next:</b> {MOVES[next.id].name}, set {next.n}, {of(next.id, plan.moves[next.id].target)}{MOVES[next.id].weighted && weights[next.id] ? ` at ${weights[next.id]} ${plan.unit}` : ''}</p>}
       <div className="row">{next ? <><button className="primary" onClick={start}>Start next set now</button><button onClick={() => { warned.current = false; setUntil(until + 30000); setLeft(left + 30) }}>Add 30 s</button><button onClick={() => onDone(done)}>End workout</button></> : <button className="primary" onClick={() => onDone(done)}>See summary</button>}</div></>} />

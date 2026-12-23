@@ -126,7 +126,7 @@ export function Coach({ id, unsteady, onExit }: { id: CoachId; unsteady: boolean
   const end = (sum: SetSummary) => {
     setSets(old => [...old, { side: sideName, sum }])
     if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
-    voice.current.say(!sum.done && !sum.voided ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
+    voice.current.say(!sum.done && !sum.missed ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
     setReview(true)
   }
   if (unsteady) return <main className="narrow"><h1>Do this one with someone nearby</h1><p>You said you’ve fallen or often feel unsteady, so the app won’t coach you through standing on one leg.</p><button className="primary" onClick={onExit}>Back</button></main>
