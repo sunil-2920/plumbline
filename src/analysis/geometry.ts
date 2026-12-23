@@ -20,6 +20,9 @@ export function facing(f: Frame) {
 /** The side of the body nearest the camera follows from which way the person faces. */
 export const nearSide = (f: Frame): Side => (facing(f) < 0 ? 'L' : 'R')
 
+/** Near side when lying face down: head to image right shows the right side, as when standing. Feet are no guide there. */
+export const floorSide = (f: Frame): Side => (f.pts[LM.shoulderL].x + f.pts[LM.shoulderR].x > f.pts[LM.ankleL].x + f.pts[LM.ankleR].x ? 'R' : 'L')
+
 /**
  * The leg that is further forward in a side view. From the side the tracker often swaps left and right legs,
  * so position is trusted over its labels.

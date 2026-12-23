@@ -11,6 +11,7 @@ import { clearVisits, saveVisits, visits, type Visit } from './history'
 import { SIM } from './camera'
 import { Live } from './Live'
 import { ReportView } from './ReportView'
+import { Workout } from './Workout'
 
 const FLAGS = ['Chest pain, or dizziness or fainting', 'Surgery, a fracture or a serious injury in the last 3 months', 'New numbness, tingling or weakness in an arm or leg', 'New loss of bladder or bowel control', 'Severe pain, or pain that wakes you at night', 'A doctor has told me not to exercise']
 type Region = 'upper' | 'lower'
@@ -32,14 +33,14 @@ const GROUPS: { name: string; what: string; ids: CheckId[]; region: Region[]; on
   { name: 'Ankle bend', what: 'Calf and ankle stiffness, both sides', ids: ['ankleL', 'ankleR'], region: ['lower'] },
   { name: 'Balance', what: 'Single-leg control, both sides', ids: ['balanceL', 'balanceR'], region: ['lower'], oneLeg: true },
 ]
-type Screen = 'home' | 'safety' | 'stop' | 'choose' | 'live' | 'report' | 'practise' | 'coach'
+type Screen = 'home' | 'safety' | 'stop' | 'choose' | 'live' | 'report' | 'practise' | 'coach' | 'workout'
 
 const ONE_LEG: ExerciseId[] = ['singleLeg', 'miniSquat', 'stepDown']
 
 export function App() {
   const [exercise, setExercise] = useState<ExerciseId>('gobletSquat')
   const [from, setFrom] = useState<'report' | 'practise'>('practise')
-  const [practising, setPractising] = useState(false)
+  const [aim, setAim] = useState<'choose' | 'practise' | 'workout'>('choose')
   const [screen, setScreen] = useState<Screen>('home')
   const [flags, setFlags] = useState<string[]>([])
   const [unsteady, setUnsteady] = useState(false)
@@ -78,7 +79,8 @@ export function App() {
   if (screen === 'safety') return <main className="narrow"><h1>Before you move</h1><p>Tick anything that applies to you.</p>
     <fieldset>{FLAGS.map(f => <label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={() => setFlags(toggle(flags, f))} />{f}</label>)}</fieldset>
     <fieldset><label><input type="checkbox" checked={unsteady} onChange={() => setUnsteady(!unsteady)} /><span>I’ve fallen in the past year or often feel unsteady <small>Leaves out the checks done on one leg</small></span></label></fieldset>
-    <button className="primary" onClick={() => go(flags.length ? 'stop' : practising ? 'practise' : 'choose')}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button><button onClick={() => go('home')}>Back</button></main>
+    <button className="primary" onClick={() => go(flags.length ? 'stop' : aim)}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button><button onClick={() => go('home')}>Back</button></main>
+  if (screen === 'workout') return <Workout onExit={() => go('home')} />
   if (screen === 'practise') {
     const all = (Object.keys(EXERCISES) as ExerciseId[]).filter(x => !(unsteady && ONE_LEG.includes(x)))
     return <main className="narrow"><h1>Practise an exercise</h1><p>Pick one and do it on camera. The app counts, watches your form and tells you what to fix. If you haven’t done a check yet, start there to find out which ones suit you.</p>
@@ -98,8 +100,8 @@ export function App() {
   return <main className="home">
     <div className="pitch"><p className="brand"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" />Plumbline</p>
       <h1>See how your body moves</h1>
-      <p>Do a few simple movements in front of your camera. Plumbline measures your joints, shows what looks stiff or uneven, and gives you exercises to work on it.</p>
-      <button className="primary" onClick={() => { setPractising(false); go('safety') }}>Start a check</button> <button onClick={() => { setPractising(true); go('safety') }}>Practise an exercise</button>
+      <p>Do a few simple movements in front of your camera. Plumbline measures your joints, shows what looks stiff or uneven, and gives you exercises to work on it. It can also coach your workout: counting reps, correcting form and timing your rest.</p>
+      <button className="primary" onClick={() => { setAim('choose'); go('safety') }}>Start a check</button> <button onClick={() => { setAim('workout'); go('safety') }}>Start a workout</button> <button onClick={() => { setAim('practise'); go('safety') }}>Practise an exercise</button>
       <p className="quiet">Your video is analysed on this device. It is never uploaded or saved.</p>
       {past.length > 0 && <p className="quiet">Last check: {new Date(past.at(-1)!.date).toLocaleDateString()}. <button className="link" onClick={() => { if (confirm('Delete all saved results from this device?')) { clearVisits(); setPast([]) } }}>Delete saved results</button></p>}
     </div>

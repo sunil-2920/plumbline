@@ -1,4 +1,4 @@
-import type { ExerciseId } from '../analysis/exercises'
+import type { CoachId as ExerciseId } from '../workout/moves'
 import type { Frame, Side } from '../pose/types'
 import { simulate, type Body } from '../sim/body'
 import { COACHED } from './coach'

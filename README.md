@@ -29,3 +29,7 @@ Limits were set from the real tracker on a drawn figure, not on people. Heel lif
 
 ## Publishing
 `npm run deploy` builds the app and replaces the `gh-pages` branch, which GitHub Pages serves.
+
+## Workouts
+Six exercises (squat, push-up, plank, Romanian deadlift, overhead press, biceps curl) run through the same coach with sets, a rest timer and a weight log. `src/workout/` holds the exercise content and the log, which stays in the browser's localStorage.
+Limits come from the real tracker on a drawn figure with drawn dumbbells, not from people, barbells, racks or benches. Rounded backs, heels lifting, knees caving in from the side and an arching back in the press cannot be judged. Content needs review by a qualified trainer or physiotherapist.

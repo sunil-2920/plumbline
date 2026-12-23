@@ -1,13 +1,13 @@
-import { facing, frontLeg, lean, mid, nearSide, tilt, angleAt } from '../analysis/geometry'
-import type { CheckId } from '../analysis/checks'
-import { isFrontView, LM, sidePts, type Frame, type Pt, type Side } from './types'
+import { facing, floorSide, frontLeg, lean, mid, nearSide, tilt, angleAt } from '../analysis/geometry'
+import type { PoseId as CheckId } from '../analysis/checks'
+import { isFloor, isFrontView, LM, sidePts, type Frame, type Pt, type Side } from './types'
 
 const BONES: [number, number][] = [
   [11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16],
   [23, 25], [25, 27], [27, 29], [29, 31], [27, 31], [24, 26], [26, 28], [28, 30], [30, 32], [28, 32],
 ]
 /** The side being measured in a side view. */
-const sideFor = (f: Frame, id: CheckId): Side => { const a = frontLeg(f); return /^(ankle|ham|lunge)/.test(id) ? a : id.startsWith('hipExt') ? (a === 'L' ? 'R' : 'L') : nearSide(f) }
+const sideFor = (f: Frame, id: CheckId): Side => { const a = frontLeg(f); return isFloor(id) ? floorSide(f) : /^(ankle|ham|lunge)/.test(id) ? a : id.startsWith('hipExt') ? (a === 'L' ? 'R' : 'L') : nearSide(f) }
 
 /** The measurement drawn on the picture: a line, and its number. */
 function reading(f: Frame, id: CheckId): { a: Pt; b: Pt; text: string } | null {
@@ -15,6 +15,8 @@ function reading(f: Frame, id: CheckId): { a: Pt; b: Pt; text: string } | null {
   if (id.startsWith('balance')) { const l = f.pts[LM.hipL], r = f.pts[LM.hipR]; return { a: l, b: r, text: `${Math.abs(tilt(l, r)).toFixed(0)}°` } }
   if (id === 'squatFront') return null
   if (id === 'armsOut') { const p = sidePts(f, 'L'); return { a: p.shoulder, b: p.elbow, text: `${Math.round(angleAt(p.hip, p.shoulder, p.elbow))}°` } }
+  if (id === 'press' || isFloor(id)) return null
+  if (id === 'curl') { const p = sidePts(f, nearSide(f)); return { a: p.shoulder, b: p.elbow, text: `${Math.round(180 - angleAt(p.shoulder, p.elbow, p.wrist))}°` } }
   if (id === 'handBack' || id === 'walk') return null
   if (id.startsWith('slSquat')) { const p = sidePts(f, id.endsWith('L') ? 'L' : 'R'); return { a: p.ankle, b: p.knee, text: '' } }
   if (id === 'sideBend') { const h = mid(f.pts[LM.hipL], f.pts[LM.hipR]), s = mid(f.pts[LM.shoulderL], f.pts[LM.shoulderR]); return { a: h, b: s, text: `${Math.round(Math.abs(lean(h, s, 1)))}°` } }
@@ -23,7 +25,7 @@ function reading(f: Frame, id: CheckId): { a: Pt; b: Pt; text: string } | null {
   const p = sidePts(f, sideFor(f, id)), d = facing(f)
   const deg = (n: number) => `${Math.round(Math.abs(n))}°`
   if (id === 'postureSide') return { a: p.shoulder, b: p.ear, text: deg(lean(p.shoulder, p.ear, d)) }
-  if (id === 'squatSide' || id.startsWith('lunge')) return { a: p.hip, b: p.shoulder, text: deg(lean(p.hip, p.shoulder, d)) }
+  if (id === 'squatSide' || id === 'rdl' || id.startsWith('lunge')) return { a: p.hip, b: p.shoulder, text: deg(lean(p.hip, p.shoulder, d)) }
   if (id === 'overhead') return { a: p.shoulder, b: p.elbow, text: deg(angleAt(p.hip, p.shoulder, p.elbow)) }
   if (id.startsWith('shoulderRot')) return { a: p.elbow, b: p.wrist, text: deg(Math.atan2(p.elbow.y - p.wrist.y, (p.wrist.x - p.elbow.x) * d) * 180 / Math.PI) }
   if (id.startsWith('ham')) return { a: p.knee, b: p.ankle, text: deg(180 - angleAt(p.hip, p.knee, p.ankle)) }
@@ -45,7 +47,8 @@ export function drawBody(ctx: CanvasRenderingContext2D, f: Frame, id: CheckId, s
   // The plumb line: straight up from between the feet, or from the near ankle.
   const foot = isFrontView(id) ? mid(f.pts[LM.ankleL], f.pts[LM.ankleR]) : sidePts(f, sideFor(f, id)).ankle
   ctx.setLineDash([u * 1.2, u * 1.4])
-  line({ ...foot, y: foot.y + u * 3 }, { ...foot, y: Math.min(f.pts[0].y - u * 6, foot.y - u * 50) }, s.accent, u * 0.35)
+  if (isFloor(id)) line(foot, sidePts(f, floorSide(f)).shoulder, s.accent, u * 0.35) // the straight line to hold
+  else line({ ...foot, y: foot.y + u * 3 }, { ...foot, y: Math.min(f.pts[0].y - u * 6, foot.y - u * 50) }, s.accent, u * 0.35)
   ctx.setLineDash([])
 
   const far = isFrontView(id) ? null : sideFor(f, id) === 'L' ? 0 : 1

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { EXERCISES, type ExerciseId } from '../analysis/exercises'
+import { INFO, type CoachId } from '../workout/moves'
 import { Voice } from './voice'
 
 /** Written steps, plus a spoken timer for stretches that are held. */
-export function ExerciseSteps({ id }: { id: ExerciseId }) {
-  const x = EXERCISES[id], hold = Number(/holds of (?:up to )?(\d+) s/.exec(x.dose)?.[1] ?? 0)
+export function ExerciseSteps({ id }: { id: CoachId }) {
+  const x = INFO[id], hold = Number(/holds of (?:up to )?(\d+) s/.exec(x.dose)?.[1] ?? 0)
   const [end, setEnd] = useState(0), [left, setLeft] = useState(0)
   const voice = useRef(new Voice())
   useEffect(() => { const v = voice.current; return () => v.stop() }, [])

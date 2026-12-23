@@ -1,47 +1,46 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { EXERCISES, type ExerciseId } from '../analysis/exercises'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { INFO, type CoachId } from '../workout/moves'
 import { CheckRunner, type Status } from '../analysis/runner'
-import { COACHED, makeCoach } from '../coach/coach'
+import { COACHED, makeCoach, type SetSummary } from '../coach/coach'
 import { simulateExercise } from '../coach/sim'
 import { drawBody, LIVE_STYLE } from '../pose/draw'
 import { FrameSmoother } from '../pose/oneEuro'
 import type { Frame, Side } from '../pose/types'
+import { SetReview, type DoneSet } from './SetReview'
 import { SIM, useCamera } from './camera'
 import { Figure } from './Figure'
-import { SetReview, type DoneSet } from './SetReview'
 import { Voice } from './voice'
 
-/** One exercise on camera: counts, corrects out loud, then reviews. Does the left side, then the right. */
-export function Coach({ id, unsteady, onExit }: { id: ExerciseId; unsteady: boolean; onExit: () => void }) {
-  const spec = COACHED[id]!, x = EXERCISES[id], total = spec.sides ? 2 : 1
-  const canvas = useRef<HTMLCanvasElement>(null), voice = useRef(new Voice()), stopEarly = useRef<() => void>(() => {})
+export interface StageSet { id: CoachId; side: Side; target?: number; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
+
+/**
+ * Plays one set on camera: counts, corrects out loud, then calls onEnd. Whatever is passed as `overlay` covers the picture
+ * between sets. The camera stays on throughout. Change `turn` to start the next set.
+ */
+export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExit }: { set: StageSet; turn: number; step: string; overlay?: ReactNode; voice: { current: Voice }; hurt: (back: () => void) => ReactNode; onEnd: (s: SetSummary) => void; onExit: () => void }) {
+  const { id, side, target, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
+  const canvas = useRef<HTMLCanvasElement>(null), stopEarly = useRef<() => void>(() => {}), ended = useRef(onEnd)
+  ended.current = onEnd
   const { video, source, user, setUser, ready, error, retry, fail } = useCamera()
-  const [turn, setTurn] = useState(0) // counts up through left, right, left, right
   const [attempt, setAttempt] = useState(0)
-  const [sets, setSets] = useState<DoneSet[]>([])
-  const [review, setReview] = useState(false)
   const [paused, setPaused] = useState<false | 'pause' | 'hurt'>(false)
-  const [sound, setSound] = useState(true)
+  const [sound, setSound] = useState(voice.current.on)
   const [status, setStatus] = useState<Status | null>(null)
-  const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : ''
   const like = spec.like(side), text = useMemo(() => makeCoach(id, side).check, [id, side])
 
-  useEffect(() => { const v = voice.current; return () => v.stop() }, [])
+  useEffect(() => { const v = voice.current; return () => v.stop() }, [voice])
 
   useEffect(() => {
     if (!ready || paused || review) return
-    const coach = makeCoach(id, side), run = new CheckRunner(coach.check, turn === 0 ? 9000 : 7000), smooth = new FrameSmoother(), v = voice.current
+    const coach = makeCoach(id, side, target), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current
     const cv = canvas.current!, ctx = cv.getContext('2d')!
     let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, failed = 0, corrected = -Infinity
     const t0 = performance.now()
-    v.say(coach.check.say)
+    v.say(say ?? coach.check.say)
     const end = () => {
       cancelAnimationFrame(raf)
-      const sum = coach.summary()
-      setSets(old => [...old, { side: sideName, sum }]); setStatus(null)
-      const again = (turn + 1) % total !== 0
-      if (again) setTurn(turn + 1)
-      else { v.say(!sum.done ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.'); setReview(true) }
+      setStatus(null)
+      ended.current(coach.summary())
     }
     stopEarly.current = end
 
@@ -79,11 +78,9 @@ export function Coach({ id, unsteady, onExit }: { id: ExerciseId; unsteady: bool
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [ready, paused, review, id, side, sideName, turn, total, attempt, user, like, video, source, fail])
+  }, [ready, paused, review, id, side, target, intro, say, turn, attempt, user, like, video, source, fail, voice])
 
   const pause = (why: 'pause' | 'hurt') => { voice.current.stop(); setPaused(why) }
-  if (unsteady) return <main className="narrow"><h1>Do this one with someone nearby</h1><p>You said you’ve fallen or often feel unsteady, so the app won’t coach you through standing on one leg.</p><button className="primary" onClick={onExit}>Back</button></main>
-
   return <div className={`live ${review ? 'reviewing' : ''}`}>
     <div className={`stage ${status && (!status.ok || status.bad) ? 'warn' : ''}`}>
       <video ref={video} playsInline muted className={user ? 'mirror' : ''} hidden={!!SIM} />
@@ -92,18 +89,16 @@ export function Coach({ id, unsteady, onExit }: { id: ExerciseId; unsteady: bool
       {status?.phase === 'countdown' && <p className="count" key={status.count}>{status.count}</p>}
       {!ready && !error && <p className="cue">Starting the camera and body tracker…</p>}
       {error && <div className="overlay" role="alert"><h2>Camera not ready</h2><p>{error}</p><button className="primary" onClick={retry}>Try again</button></div>}
-      {review && <div className="overlay review"><SetReview name={x.name} sets={sets} blind={spec.blind} />
-        <div className="row"><button className="primary" onClick={() => { setTurn(turn + 1); setReview(false) }}>Do another set</button><button onClick={onExit}>Finish</button></div></div>}
+      {overlay && <div className="overlay review">{overlay}</div>}
       {paused && <div className="overlay" role="alertdialog" aria-label={paused === 'hurt' ? 'Stopped' : 'Paused'}>
-        {paused === 'hurt' ? <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
-          <button className="primary" onClick={onExit}>End this exercise</button><button onClick={() => setPaused(false)}>Pressed by mistake</button></>
+        {paused === 'hurt' ? hurt(() => setPaused(false))
           : <><h2>Paused</h2><button className="primary" onClick={() => setPaused(false)}>Restart this set</button></>}
       </div>}
       {ready && !paused && !review && status && <p className="cue" aria-live="polite">{status.message}</p>}
       {ready && !review && <div className="bar"><i style={{ transform: `scaleX(${status?.fraction ?? 0})` }} /></div>}
     </div>
     <aside className="panel" hidden={review}>
-      <p className="step">{spec.sides ? `${sideName === 'left' ? 'Left' : 'Right'} side, set ` : 'Set '}{Math.floor(turn / total) + 1}</p>
+      <p className="step">{step}</p>
       <h1>{x.name}</h1>
       <Figure id={like} exercise={id} side={side} label={`Demonstration: ${text.todo}`} />
       <p><b>Get ready.</b> {text.setup}</p>
@@ -119,4 +114,26 @@ export function Coach({ id, unsteady, onExit }: { id: ExerciseId; unsteady: bool
       </div>
     </aside>
   </div>
+}
+
+/** One exercise from the plan. Does the left side, then the right, then reviews. */
+export function Coach({ id, unsteady, onExit }: { id: CoachId; unsteady: boolean; onExit: () => void }) {
+  const spec = COACHED[id]!, total = spec.sides ? 2 : 1, voice = useRef(new Voice())
+  const [turn, setTurn] = useState(0) // counts up through left, right, left, right
+  const [sets, setSets] = useState<DoneSet[]>([])
+  const [review, setReview] = useState(false)
+  const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : ''
+  const end = (sum: SetSummary) => {
+    setSets(old => [...old, { side: sideName, sum }])
+    if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
+    voice.current.say(!sum.done ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
+    setReview(true)
+  }
+  if (unsteady) return <main className="narrow"><h1>Do this one with someone nearby</h1><p>You said you’ve fallen or often feel unsteady, so the app won’t coach you through standing on one leg.</p><button className="primary" onClick={onExit}>Back</button></main>
+  return <CoachStage set={{ id, side, intro: turn === 0 ? 9000 : 7000 }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
+    step={`${spec.sides ? `${sideName === 'left' ? 'Left' : 'Right'} side, set ` : 'Set '}${Math.floor(turn / total) + 1}`}
+    hurt={back => <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
+      <button className="primary" onClick={onExit}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
+    overlay={review && <><SetReview name={INFO[id].name} sets={sets} blind={spec.blind} />
+      <div className="row"><button className="primary" onClick={() => { setTurn(turn + 1); setReview(false) }}>Do another set</button><button onClick={onExit}>Finish</button></div></>} />
 }

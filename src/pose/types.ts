@@ -11,7 +11,9 @@ export const LM = {
 } as const
 
 /** Checks filmed from the front. Every other check is filmed side-on. */
-export const isFrontView = (id: string) => /Front$|^balance|^hipRot|^sideBend$|^neck$|^armsOut$|^handBack$|^slSquat/.test(id)
+export const isFrontView = (id: string) => /Front$|^balance|^hipRot|^sideBend$|^neck$|^armsOut$|^handBack$|^slSquat|^press$/.test(id)
+/** Done lying along the picture instead of standing up in it. */
+export const isFloor = (id: string) => id === 'pushup' || id === 'plank'
 
 export type Side = 'L' | 'R'
 export const sideName = (s: Side) => (s === 'L' ? 'left' : 'right')

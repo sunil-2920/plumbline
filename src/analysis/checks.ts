@@ -5,6 +5,8 @@ import { angleAt, dist, facing, frontLeg, heelLift, lean, median, mid, nearSide,
 export type CheckId = 'postureFront' | 'postureSide' | 'squatFront' | 'squatSide' | 'overhead' | 'ankleL' | 'ankleR' | 'balanceL' | 'balanceR'
   | 'shoulderRotL' | 'shoulderRotR' | 'hamL' | 'hamR' | 'hipRotL' | 'hipRotR' | 'hipExtL' | 'hipExtR' | 'sideBend' | 'fold' | 'neck'
   | 'walk' | 'lungeL' | 'lungeR' | 'slSquatL' | 'slSquatR' | 'armsOut' | 'handBack'
+/** Movements that only the workout coach uses. */
+export type PoseId = CheckId | 'pushup' | 'plank' | 'rdl' | 'press' | 'curl'
 export interface Measure { value: number; sd: number; n: number }
 export type Measures = Record<string, Measure>
 
@@ -24,6 +26,10 @@ export interface Check {
   bent?: boolean
   /** The person walks in and out of the picture, so missing frames are expected. */
   roams?: boolean
+  /** Lying along the picture, so up-and-down tests do not apply. */
+  floor?: boolean
+  /** Give extra time to pick up a weight or get down on the floor. */
+  patient?: boolean
   /** Filmed from behind. The tracker often mistakes a back for a front, so sides come from the picture, and the app cannot tell if someone ignores the instruction. */
   back?: boolean
   /** Every number a complete check gives. A missing one is reported as not seen, never guessed. */

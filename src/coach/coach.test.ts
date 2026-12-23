@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { ExerciseId } from '../analysis/exercises'
+import type { CoachId as ExerciseId } from '../workout/moves'
 import { CheckRunner, type Status } from '../analysis/runner'
 import { FrameSmoother } from '../pose/oneEuro'
 import { LM, type Frame, type Side } from '../pose/types'
@@ -37,6 +37,8 @@ describe('bad form is caught, named and corrected', () => {
     ['gobletSquat', 'L', { trunk: 66 }, 'trunk'],
     ['splitSquat', 'R', { lungeLean: 38 }, 'trunk'], ['miniSquat', 'L', { slKnee: 12 }, 'knee'], ['miniSquat', 'R', { slSway: 20 }, 'sway'],
     ['stepDown', 'R', { slKnee: 12 }, 'knee'], ['wallAngel', 'L', { armL: 120 }, 'left'], ['wallAngel', 'L', { armR: 120 }, 'right'],
+    ['squat', 'L', { trunk: 66 }, 'trunk'], ['pushup', 'L', { sag: 24 }, 'sag'], ['pushup', 'L', { sag: -36 }, 'pike'], ['rdl', 'L', { rdlKnee: 85 }, 'knee'], ['rdl', 'L', { barOut: 0.25 }, 'out'],
+    ['press', 'L', { pressLag: 60 }, 'right'], ['curl', 'L', { curlSwing: 18 }, 'swing'], ['curl', 'L', { curlDrift: 45 }, 'drift'],
   ] as [ExerciseId, Side, Partial<Body>, string][])('%s %s %o', (id, s, bad, fault) => {
     const { sum, said } = play(id, s, { ...GOOD, ...bad })
     expect(sum.tips.map(t => t.id)).toEqual([fault]); expect(sum.tips[0].count).toBeGreaterThanOrEqual(sum.target - 1); expect(sum.clean).toBeLessThanOrEqual(1)
@@ -59,6 +61,37 @@ describe('bad form is caught, named and corrected', () => {
       return { ...simulateExercise('gobletSquat', 'L', sec, { ...GOOD, trunk: 66 }), t: f.t }
     })
     expect(sum).toMatchObject({ done: 8, clean: 5 }); expect(sum.tips[0].count).toBe(3); expect(sum.easier).toBeUndefined()
+  })
+})
+
+describe('workout sets', () => {
+  it.each([['pushup', { pushElbow: 125 }, 'shallow'], ['press', { pressTop: 120 }, 'short'], ['curl', { curlTop: 85 }, 'short'], ['plank', { sag: 24 }, 'sag'], ['plank', { sag: -36 }, 'pike']] as [ExerciseId, Partial<Body>, string][])('%s %o', (id, bad, fault) => {
+    expect(play(id, 'L', { ...GOOD, ...bad }).sum.tips.map(t => t.id)).toEqual([fault])
+  })
+  it('does not count lying flat as a plank', () => {
+    const flat = (f: Frame) => ({ ...f, pts: f.pts.map((p, i) => ({ ...p, y: f.pts[LM.ankleL].y + (p.y - f.pts[LM.ankleL].y) * (i > 0 ? 0.25 : 1) })) })
+    expect(play('plank', 'L', GOOD, (f, sec) => (sec > 5 ? flat(f) : f), 40000).sum.done).toBeLessThanOrEqual(6)
+  })
+  it('a tracking glitch in the middle does not split one repetition into two', () => {
+    let i = 0
+    const { sum } = play('curl', 'L', GOOD, (f, sec) => (sec > 0 && sec % 3.4 > 1.4 && sec % 3.4 < 1.48 ? { ...simulateExercise('curl', 'L', -1, GOOD), t: f.t } : (i++, f)), 45000)
+    expect(sum.done).toBe(10); expect(sum.tips).toEqual([]); expect(i).toBeGreaterThan(900)
+  })
+  it('uses the chosen target', () => {
+    const c = makeCoach('squat', 'L', 12); expect(c.summary().target).toBe(12)
+    expect(makeCoach('plank', 'L', 45).summary().target).toBe(45); expect(makeCoach('squat', 'L').summary().target).toBe(8)
+  })
+  it('ends by itself when someone stops early', () => {
+    const { sum, status } = play('squat', 'L', GOOD, (f, sec) => (sec > 3.4 * 5 ? { ...simulateExercise('squat', 'L', -1, GOOD, 1280, 720, 2), t: f.t } : f), 60000)
+    expect(status.phase).toBe('done'); expect(sum.done).toBe(5)
+  })
+  it('ends when someone stands up out of a push-up', () => {
+    const { sum, status } = play('pushup', 'L', GOOD, (f, sec) => (sec > 3.4 * 4 ? { ...simulateExercise('squat', 'L', -1, GOOD, 1280, 720, 2), t: f.t } : f), 60000)
+    expect(status.phase).toBe('done'); expect(sum.done).toBe(4)
+  })
+  it('does not count someone standing about as a push-up', () => {
+    const { sum } = play('pushup', 'L', GOOD, f => ({ ...simulateExercise('squat', 'L', -1, GOOD, 1280, 720, 2), t: f.t }), 30000)
+    expect(sum.done).toBe(0)
   })
 })
 

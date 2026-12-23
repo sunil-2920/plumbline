@@ -1,7 +1,7 @@
 import type { Frame } from '../pose/types'
 import { LM, sideName, type Side } from '../pose/types'
 import type { Check, CheckId, Measures, Recorder } from './checks'
-import { bodyLengths, frontLeg, frontness, mean, nearSide, plausible } from './geometry'
+import { bodyLengths, floorSide, frontLeg, frontness, mean, nearSide, plausible } from './geometry'
 
 export type Quality = 'good' | 'fair' | 'poor'
 export interface CheckResult { id: CheckId; measures: Measures; quality: Quality; /** Why the check gave no usable numbers. */ note?: string; hurt?: boolean; snapshot?: string }
@@ -28,6 +28,11 @@ function pictureProblem(f: Frame | null, c: Check): string | null {
   if (feet.some(i => need.includes(i)) && !feet.filter(i => need.includes(i)).every(inside)) return 'Step back until your feet show'
   if (!inside(LM.nose)) return 'Move so your head shows'
   if (!need.every(inside)) return 'Move to the middle of the picture'
+  if (c.floor) {
+    if (Math.abs(top.x - (f.pts[LM.ankleL].x + f.pts[LM.ankleR].x) / 2) / f.w < 0.25) return c.ready?.(f) ?? 'Come a little closer'
+    if (mean(need.map(i => seenBy(f, c, i))) < 0.55) return 'More light, or fitted clothes, would help'
+    return null
+  }
   const tall = (Math.max(f.pts[LM.ankleL].y, f.pts[LM.ankleR].y) - top.y) / f.h
   if (tall < 0.35) return 'Come a little closer'
   if (c.view === 'front' && frontness(f) < (c.back ? 0.25 : 0.45)) return c.back ? 'Turn your back to the camera' : 'Turn to face the camera'
@@ -57,7 +62,7 @@ export class CheckRunner {
   private last: Status = { phase: 'intro', message: '', fraction: 0, peak: false, ok: false }
   constructor(readonly check: Check, private introMs = 6000) {}
 
-  private leg = (f: Frame): Side => { const l = this.check.leg, a = frontLeg(f); return !l ? nearSide(f) : l === 'front' ? a : a === 'L' ? 'R' : 'L' }
+  private leg = (f: Frame): Side => { const l = this.check.leg, a = frontLeg(f); return this.check.floor ? floorSide(f) : !l ? nearSide(f) : l === 'front' ? a : a === 'L' ? 'R' : 'L' }
 
   /**
    * Call on each raw frame, before smoothing. The tracker can swap left and right from one frame to the next, and
@@ -91,7 +96,7 @@ export class CheckRunner {
     }
     if (this.phase === 'setup') {
       if (!this.setupFrom) this.setupFrom = t
-      const p = framingProblem(f, c)
+      const p = framingProblem(f, c), slack = c.patient ? 4 : 1
       // The tracker drops single frames even when someone stands still, so brief problems do not restart the wait.
       if (p && this.since && t - this.lastOk < 400) return st('Good, hold there', { fraction: Math.min(1, (t - this.since) / SETTLE) })
       if (!f && t - this.lastOk > 5000) this.setupFrom = t // nobody there: wait as long as it takes
@@ -99,7 +104,7 @@ export class CheckRunner {
         this.since = 0
         // Clearly visible but never in the starting position: the camera may simply not see this pose. Move on.
         if (pictureProblem(f, c)) this.stuck = 0; else this.stuck ||= t
-        if ((this.stuck && t - this.stuck > STUCK) || t - this.setupFrom > SETUP_MAX) { this.phase = 'done'; this.gaveUp = true; return st('Skipping this one') }
+        if ((this.stuck && t - this.stuck > STUCK * slack) || t - this.setupFrom > SETUP_MAX * slack) { this.phase = 'done'; this.gaveUp = true; return st('Skipping this one') }
         return st(p, { ok: false })
       }
       this.lastOk = t

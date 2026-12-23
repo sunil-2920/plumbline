@@ -1,10 +1,13 @@
 import { isFrontView, LM, type Frame, type Pt } from '../pose/types'
-import type { CheckId } from '../analysis/checks'
+import type { PoseId as CheckId } from '../analysis/checks'
 
 /** A made-up person with known angles. Used for the demo figures, for tests, and for trying the app without a camera. */
-export interface Body { shin: number; ankleMax: number; trunk: number; kneeInL: number; kneeInR: number; shift: number; heel: number; arm: number; arch: number; head: number; shoulderTilt: number; hipTilt: number; hold: number; er: number; ir: number; ham: number; hipIr: number; hipEr: number; hipExt: number; bendL: number; bendR: number; neckL: number; neckR: number; fold: number; step: number; stepDiff: number; cadence: number; walkLean: number; lunge: number; lungeLean: number; slKnee: number; slHip: number; slSway: number; armL: number; armR: number; backL: number; backR: number }
+export interface Body { shin: number; ankleMax: number; trunk: number; kneeInL: number; kneeInR: number; shift: number; heel: number; arm: number; arch: number; head: number; shoulderTilt: number; hipTilt: number; hold: number; er: number; ir: number; ham: number; hipIr: number; hipEr: number; hipExt: number; bendL: number; bendR: number; neckL: number; neckR: number; fold: number; step: number; stepDiff: number; cadence: number; walkLean: number; lunge: number; lungeLean: number; slKnee: number; slHip: number; slSway: number; armL: number; armR: number; backL: number; backR: number
+  // Workout form, each with a sound default: hip sag in degrees (negative is hips high), elbow angle at the bottom of a push-up and the top of a press,
+  // how far the right arm lags, curl lean-back, elbow drift and top, hinge angle and knee bend, and how far the weight swings forward in metres.
+  sag?: number; pushElbow?: number; pressTop?: number; pressLag?: number; curlSwing?: number; curlDrift?: number; curlTop?: number; rdl?: number; rdlKnee?: number; barOut?: number }
 export const HEALTHY: Body = { shin: 32, ankleMax: 41, trunk: 36, kneeInL: 0, kneeInR: 0, shift: 0, heel: 0, arm: 172, arch: 3, head: 10, shoulderTilt: 0.5, hipTilt: 0.3, hold: 99, er: 92, ir: 65, ham: 170, hipIr: 36, hipEr: 38, hipExt: 18, bendL: 29, bendR: 28, neckL: 40, neckR: 41, fold: 84, step: 74, stepDiff: 0, cadence: 108, walkLean: 3, lunge: 95, lungeLean: 8, slKnee: 2, slHip: 2, slSway: 3, armL: 168, armR: 166, backL: 60, backR: 62 }
-export const STIFF: Body = { shin: 18, ankleMax: 25, trunk: 58, kneeInL: 13, kneeInR: 3, shift: 0, heel: 14, arm: 148, arch: 14, head: 27, shoulderTilt: 4, hipTilt: 0.3, hold: 7, er: 62, ir: 33, ham: 142, hipIr: 15, hipEr: 25, hipExt: 4, bendL: 28, bendR: 14, neckL: 38, neckR: 22, fold: 45, step: 48, stepDiff: 18, cadence: 74, walkLean: 11, lunge: 62, lungeLean: 32, slKnee: 14, slHip: 10, slSway: 13, armL: 130, armR: 166, backL: 58, backR: 22 }
+export const STIFF: Body = { shin: 18, ankleMax: 25, trunk: 58, kneeInL: 13, kneeInR: 3, shift: 0, heel: 14, arm: 148, arch: 14, head: 27, shoulderTilt: 4, hipTilt: 0.3, hold: 7, er: 62, ir: 33, ham: 142, hipIr: 15, hipEr: 25, hipExt: 4, bendL: 28, bendR: 14, neckL: 38, neckR: 22, fold: 45, step: 48, stepDiff: 18, cadence: 74, walkLean: 11, lunge: 62, lungeLean: 32, slKnee: 14, slHip: 10, slSway: 13, armL: 130, armR: 166, backL: 58, backR: 22, sag: 24, pushElbow: 125, pressTop: 172, pressLag: 45, curlSwing: 18, curlDrift: 10, curlTop: 140, rdl: 55, rdlKnee: 20, barOut: 0.25 }
 
 type V = [number, number, number] // x: person's left, y: up, z: forward. Metres.
 const R = Math.PI / 180, SHIN = 0.42, THIGH = 0.42, TRUNK = 0.5
@@ -90,6 +93,46 @@ export function simulate(id: CheckId, sec: number, b: Body = HEALTHY, w = 1280, 
     const a = ramp * Math.acos(Math.max(-1, Math.min(1, (wantY + 0.53 - hipY) / TRUNK)))
     for (const i of [0, 2, 5, 7, 8, 11, 12]) { const [x, y, z] = pts[i], dy = y - hipY, dz = z - hipZ; pts[i] = [x, hipY + dy * Math.cos(a) - dz * Math.sin(a), hipZ + dz * Math.cos(a) + dy * Math.sin(a)] }
     for (const s of ['L', 'R'] as const) { const sh = at('shoulder', s); set('elbow', s, [sh[0], sh[1] - 0.28, sh[2]]); set('wrist', s, [sh[0], sh[1] - 0.53, sh[2]]) }
+  }
+  const rep = moving ? smooth(cyc < 0.45 ? cyc / 0.45 : cyc < 0.6 ? 1 : cyc < 0.9 ? 1 - (cyc - 0.6) / 0.3 : 0) : 0
+  const UP = 0.28, FORE = 0.25
+  /** Elbow for a shoulder and hand at distance d, on the side given by the unit vector out. */
+  const elbowAt = (sh: V, wr: V, out: V): V => { const d = Math.hypot(wr[0] - sh[0], wr[1] - sh[1], wr[2] - sh[2]), a = (UP * UP - FORE * FORE + d * d) / (2 * d), o = Math.sqrt(Math.max(0, UP * UP - a * a)); return sh.map((v, i) => v + (wr[i] - v) * a / d + out[i] * o) as V }
+  const reachFor = (deg: number) => Math.sqrt(UP * UP + FORE * FORE - 2 * UP * FORE * Math.cos(deg * R))
+  if (id === 'pushup' || id === 'plank') {
+    const plank = id === 'plank', D = reachFor(172 - rep * (172 - (b.pushElbow ?? 85)))
+    const th = Math.asin(((plank ? 0.31 : 0.03 + D) - 0.12) / 1.34), o = -(moving ? Math.min(1, sec / 1.5) : 0) * (b.sag ?? 2) * R / (1 / 0.5 + 1 / 0.84)
+    const on = (x: number, d: number, off: number): V => [x, 0.12 + d * Math.sin(th) + off * Math.cos(th), d * Math.cos(th) - off * Math.sin(th) - 0.72]
+    for (const s of ['L', 'R'] as const) {
+      const j = s === 'L' ? 1 : -1, sh = on(j * 0.18, 1.34, 0), an = on(j * 0.1, 0, 0)
+      set('ankle', s, an); set('knee', s, on(j * 0.1, 0.42, o / 2)); set('hip', s, on(j * 0.1, 0.84, o)); set('shoulder', s, sh)
+      set('toe', s, [an[0], 0.02, an[2] + 0.05]); set('heel', s, [an[0], 0.15, an[2] - 0.06])
+      const wr: V = plank ? [sh[0], 0.03, sh[2] + FORE] : [sh[0], 0.03, sh[2]]
+      set('wrist', s, wr); set('elbow', s, plank ? [sh[0], 0.03, sh[2]] : elbowAt(sh, wr, [0, 0, -1]))
+      set('ear', s, on(j * 0.075, 1.51, 0.02)); set('eye', s, on(j * 0.03, 1.57, -0.04))
+    }
+    pts[LM.nose] = on(0, 1.58, -0.09)
+  }
+  if (id === 'press') for (const s of ['L', 'R'] as const) {
+    const j = s === 'L' ? 1 : -1, sh = at('shoulder', s), D = reachFor(40 + rep * ((b.pressTop ?? 172) - (s === 'R' ? b.pressLag ?? 0 : 0) - 40)), wr: V = [sh[0] + j * 0.03, sh[1] + D, sh[2] + 0.03]
+    set('wrist', s, wr); set('elbow', s, elbowAt(sh, wr, [j, 0, 0]))
+  }
+  if (id === 'curl' || id === 'rdl') {
+    const curl = id === 'curl', a = rep * (curl ? -(b.curlSwing ?? 2) : b.rdl ?? 64) * R
+    const back = curl ? 0 : 0.36 * Math.sin(a), kneeBend = curl ? 4 : 12 + rep * ((b.rdlKnee ?? 22) - 12)
+    const an: V = [0, 0.08, hipZ], span = 2 * SHIN * Math.cos(kneeBend / 2 * R), hy = 0.08 + Math.sqrt(span * span - back * back), hz = hipZ - back
+    for (const s of ['L', 'R'] as const) {
+      const j = s === 'L' ? 1 : -1, h: V = [j * 0.1, hy, hz], foot: V = [j * 0.1, an[1], an[2]], sh: V = [j * 0.18, hy + TRUNK * Math.cos(a), hz + TRUNK * Math.sin(a)]
+      set('hip', s, h); set('ankle', s, foot); set('knee', s, bendKnee(h, foot)); set('toe', s, [foot[0], 0.02, an[2] + 0.15]); set('heel', s, [foot[0], 0.02, an[2] - 0.06]); set('shoulder', s, sh)
+      if (curl) {
+        const up = (4 + rep * (b.curlDrift ?? 6)) * R, fl = up + (10 + rep * ((b.curlTop ?? 140) - 10)) * R, el: V = [sh[0], sh[1] - UP * Math.cos(up), sh[2] + UP * Math.sin(up)]
+        set('elbow', s, el); set('wrist', s, [el[0], el[1] - FORE * Math.cos(fl), el[2] + FORE * Math.sin(fl)])
+      } else {
+        const q = Math.asin(Math.min(0.9, rep * (b.barOut ?? 0) / 0.53)); set('elbow', s, [sh[0], sh[1] - UP * Math.cos(q), sh[2] + UP * Math.sin(q)]); set('wrist', s, [sh[0], sh[1] - 0.53 * Math.cos(q), sh[2] + 0.53 * Math.sin(q)])
+      }
+      const n = (l: number, f: number): V => [0, sh[1] + l * Math.cos(a) - f * Math.sin(a), sh[2] + l * Math.sin(a) + f * Math.cos(a)]
+      set('ear', s, [j * 0.075, n(0.17, 0.02)[1], n(0.17, 0.02)[2]]); set('eye', s, [j * 0.03, n(0.2, 0.1)[1], n(0.2, 0.1)[2]]); pts[LM.nose] = n(0.16, 0.13)
+    }
   }
   let along = 0, heading = 0
   if (id.startsWith('lunge')) {

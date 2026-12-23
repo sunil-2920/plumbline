@@ -1,6 +1,6 @@
-import { ankles, both, checkById, headTilt, hips, legLength, nearPts, onSide, sideLean, type Check, type CheckId, type Measures, type Recorder } from '../analysis/checks'
-import type { ExerciseId } from '../analysis/exercises'
-import { angleAt, dist, facing, frontLeg, heelLift, lean, median, nearSide, tilt } from '../analysis/geometry'
+import { ankles, both, headTilt, hips, legLength, nearPts, onSide, sideLean, CHECKS, type Check, type CheckId, type PoseId, type Measures, type Recorder } from '../analysis/checks'
+import type { CoachId as ExerciseId } from '../workout/moves'
+import { angleAt, dist, facing, floorSide, frontLeg, heelLift, lean, median, nearSide, tilt } from '../analysis/geometry'
 import { LM, sidePts, type Frame, type Side } from '../pose/types'
 
 type Reading = Record<string, number>
@@ -16,7 +16,13 @@ interface Fault {
 }
 interface Common {
   /** The check whose camera view, drawing and demo figure this exercise shares. */
-  like: (s: Side) => CheckId
+  like: (s: Side) => PoseId
+  /** For movements that are not also a check. */
+  view?: Check['view']
+  floor?: boolean
+  patient?: boolean
+  /** False once someone has clearly left the exercise position, which ends the set. */
+  inPose?: (f: Frame) => boolean
   sides: boolean
   setup: (side: string) => string
   todo: (side: string) => string
@@ -38,6 +44,26 @@ type Spec = RepSpec | HoldSpec
 const other = (s: Side): Side => (s === 'L' ? 'R' : 'L')
 const at = (base: Frame[], g: (f: Frame) => number) => median(base.map(g))
 const slow: Fault = { id: 'fast', at: 'end', when: r => r.lowerMs < 700, cue: 'Slower on the way down', tip: 'Take about 3 seconds to lower. Slow repetitions build more control.' }
+/** For lifts where the weight comes down in the second half. */
+const drop: Fault = { id: 'fast', at: 'end', when: r => r.backMs < 450, cue: 'Lower it slowly', tip: 'You let the weight drop. Take about 2 seconds to lower it.' }
+
+/** Bend at the hips when lying face down, in degrees from straight. Positive is sagging toward the floor. */
+const hipSag = (f: Frame) => {
+  const p = sidePts(f, floorSide(f)), a = 180 - angleAt(p.shoulder, p.hip, p.knee), u = (p.hip.x - p.shoulder.x) / ((p.knee.x - p.shoulder.x) || 1)
+  return p.hip.y > p.shoulder.y + (p.knee.y - p.shoulder.y) * u ? a : -a
+}
+const lying = (f: Frame) => { const p = sidePts(f, floorSide(f)); return Math.abs(p.shoulder.x - p.hip.x) > Math.abs(p.shoulder.y - p.hip.y) * 1.2 }
+const elbowOf = (f: Frame, s: Side) => { const p = sidePts(f, s); return angleAt(p.shoulder, p.elbow, p.wrist) }
+const trunkLength = (base: Frame[]) => median(base.map(b => { const p = sidePts(b, 'L'), q = sidePts(b, 'R'); return (dist(p.shoulder, p.hip) + dist(q.shoulder, q.hip)) / 2 }))
+const floorPts = (f: Frame) => onSide(floorSide(f), 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle')
+const HIPS: Fault[] = [
+  { id: 'sag', at: 'live', when: r => r.sag > 15, cue: 'Lift your hips', tip: 'Your hips sagged. Squeeze your buttocks and tuck your ribs down to keep one straight line.' },
+  { id: 'pike', at: 'live', when: r => r.sag < -24, cue: 'Lower your hips a little', tip: 'Your hips were too high. Bring them down into one straight line.' },
+]
+
+/** How far the shoulders are off the floor, against trunk length. Lying flat is not a plank, but sagging hips still are. */
+const propped = (f: Frame) => { const p = sidePts(f, floorSide(f)); return (Math.max(p.ankle.y, p.elbow.y) - p.shoulder.y) / dist(p.shoulder, p.hip) }
+const nearArm = (f: Frame) => onSide(nearSide(f), 'shoulder', 'elbow', 'wrist', 'hip', 'knee', 'ankle')
 
 const oneLeg = (step: boolean): RepSpec => ({
   mode: 'reps', count: step ? 8 : 6, like: s => `slSquat${s}`, sides: true, relative: true, begin: 4, end: 2.5, min: 6,
@@ -62,6 +88,98 @@ const oneLeg = (step: boolean): RepSpec => ({
 })
 
 export const COACHED: Partial<Record<ExerciseId, Spec>> = {
+  squat: {
+    mode: 'reps', count: 8, patient: true, like: () => 'squatSide', sides: false, begin: 10, end: 6, min: 14,
+    setup: () => 'Stand side-on to the camera, feet shoulder width apart, with your weight in place.',
+    todo: () => 'Sit down as low as you can control with your chest up, then stand up fully.',
+    read: (f, base) => {
+      const s = nearSide(base[0]), p = sidePts(f, s), leg = legLength(base)
+      return { v: (at(base, b => ankles(b).y - hips(b).y) - (ankles(f).y - hips(f).y)) / leg * 100, depth: 180 - angleAt(p.hip, p.knee, p.ankle), trunk: lean(p.hip, p.shoulder, facing(base[0])) }
+    },
+    faults: [
+      { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Chest up', tip: 'You leaned a long way forward. Keep your chest facing ahead, and lighten any weight you’re holding.' },
+      { id: 'shallow', at: 'end', when: r => r.depth < 78, cue: 'Go a little lower if you can', tip: 'Your squats were shallow. Go lower if you can keep control.' },
+      slow,
+    ],
+    easier: 'Use less weight, or squat to a chair.', blind: 'The camera can’t reliably see a rounded back, heels lifting, or knees caving in from the side.',
+  },
+  pushup: {
+    mode: 'reps', count: 8, patient: true, floor: true, view: 'side', bent: true, like: () => 'pushup', sides: false, begin: 32, end: 22, min: 40,
+    setup: () => 'Put the camera low, with your phone turned sideways. Get into push-up position side-on, arms straight. Knees down is fine.',
+    todo: () => 'Lower your chest until your elbows are bent about square, then push up. Keep one straight line.',
+    required: floorPts, inPose: lying,
+    ready: f => !lying(f) ? 'Get into push-up position' : elbowOf(f, floorSide(f)) < 140 ? 'Straighten your arms to start' : null,
+    read: (f, base) => { const s = floorSide(base[0]), bend = 180 - elbowOf(f, s); return { v: bend - at(base, b => 180 - elbowOf(b, s)), bend, sag: hipSag(f) } },
+    faults: [...HIPS, { id: 'shallow', at: 'end', when: r => r.bend < 68, cue: 'Go a little lower', tip: 'Go lower, until your elbows are bent about square. If that’s too hard, put your knees down.' }],
+    easier: 'Put your knees down, or put your hands on a bench or table.', blind: 'From the side, the camera can’t see your elbows flaring out.',
+  },
+  plank: {
+    mode: 'hold', seconds: 30, patient: true, floor: true, view: 'side', bent: true, like: () => 'plank', sides: false,
+    setup: () => 'Put the camera low, with your phone turned sideways. Lie side-on to it, up on your forearms with your hips lifted.',
+    todo: () => 'Hold one straight line from your shoulders to your feet, and keep breathing.',
+    required: f => onSide(floorSide(f), 'shoulder', 'elbow', 'hip', 'knee', 'ankle'),
+    ready: f => (lying(f) && Math.abs(hipSag(f)) < 50 ? null : 'Get into plank position'),
+    read: f => ({ sag: hipSag(f), lying: lying(f) ? 1 : 0, up: propped(f) }), inPosition: r => r.lying === 1 && r.sag > -55 && r.up > 0.3, back: () => 'Lift back into your plank',
+    faults: HIPS, easier: 'Put your knees down, or do shorter holds.', blind: 'The camera can’t tell whether you are holding your breath or feeling it in your back. Stop if your lower back aches.',
+  },
+  rdl: {
+    mode: 'reps', count: 8, patient: true, view: 'side', bent: true, like: () => 'rdl', sides: false, begin: 15, end: 9, min: 22,
+    setup: () => 'Stand tall, side-on to the camera, with the weight against your thighs and your knees soft.',
+    todo: () => 'Push your hips straight back, slide the weight down your legs, then stand tall.',
+    required: nearArm,
+    read: (f, base) => {
+      const s = nearSide(base[0]), p = sidePts(f, s), d = facing(base[0])
+      return { v: lean(p.hip, p.shoulder, d) - at(base, b => lean(sidePts(b, s).hip, sidePts(b, s).shoulder, d)), knee: 180 - angleAt(p.hip, p.knee, p.ankle), out: (p.wrist.x - p.ankle.x) * d / legLength(base) * 100 }
+    },
+    faults: [
+      { id: 'knee', at: 'live', when: r => r.knee > 55, cue: 'Hips back, not down', tip: 'It turned into a squat. Keep a small knee bend and send your hips backward.' },
+      { id: 'out', at: 'live', when: r => r.v > 25 && r.out > 32, cue: 'Keep the weight close to your legs', tip: 'The weight drifted forward, which loads your back. Slide it down your legs.' },
+      { id: 'shallow', at: 'end', when: r => r.v < 35, cue: 'Tip a little further if your back stays flat', tip: 'Tip further forward until your hamstrings tighten, but only while your back stays flat.' },
+      slow,
+    ],
+    easier: 'Use less weight and go only as far as your back stays flat.', blind: 'The camera can’t tell whether your back is flat or rounded, so good marks here don’t mean a heavy lift is safe. Start light and ask someone to watch your back.',
+  },
+  press: {
+    mode: 'reps', count: 8, patient: true, view: 'front', like: () => 'press', sides: false, begin: 25, end: 15, min: 34,
+    setup: () => 'Face the camera with the weight at your shoulders. Leave room above your head in the picture.',
+    todo: () => 'Press straight up until your arms are straight, then lower slowly to your shoulders.',
+    required: () => both('shoulder', 'elbow', 'wrist', 'hip'),
+    ready: f => {
+      const t = trunkLength([f]), sh = Math.min(f.pts[LM.shoulderL].y, f.pts[LM.shoulderR].y)
+      if (f.pts[LM.nose].y < t * 0.6) return 'Step back, to leave room above your head'
+      return ([LM.wristL, LM.wristR] as const).some(i => f.pts[i].y > sh + t * 0.35 || f.pts[i].y < sh - t * 0.75) ? 'Bring the weight to your shoulders' : null
+    },
+    read: (f, base) => {
+      const t = trunkLength(base), up = (g: Frame, s: Side) => { const p = sidePts(g, s); return (p.shoulder.y - p.wrist.y) / t * 100 }, l = up(f, 'L') - at(base, b => up(b, 'L')), r = up(f, 'R') - at(base, b => up(b, 'R'))
+      return { v: (l + r) / 2, /* Straightness shows a lagging arm far more clearly than hand height, which the weights partly hide. */ gap: elbowOf(f, 'L') - elbowOf(f, 'R'), elbow: Math.max(elbowOf(f, 'L'), elbowOf(f, 'R')), sway: Math.abs(sideLean(f) - at(base, sideLean)) }
+    },
+    faults: [
+      { id: 'left', at: 'live', when: r => r.v > 28 && r.gap < -18, cue: 'Push your left arm up level', tip: 'Your left arm lagged behind. Use a lighter weight and press both together.' },
+      { id: 'right', at: 'live', when: r => r.v > 28 && r.gap > 18, cue: 'Push your right arm up level', tip: 'Your right arm lagged behind. Use a lighter weight and press both together.' },
+      { id: 'sway', at: 'live', when: r => r.sway > 9, cue: 'Stand tall, don’t lean', tip: 'You leaned to one side. Brace your stomach and press straight up.' },
+      { id: 'short', at: 'end', when: r => r.elbow < 138, cue: 'Press all the way up', tip: 'Finish each press with your arms straight.' },
+      drop,
+    ],
+    easier: 'Use less weight, or press one arm at a time.', blind: 'From the front, the camera can’t see your lower back arching. Keep your ribs down.',
+  },
+  curl: {
+    mode: 'reps', count: 10, patient: true, view: 'side', like: () => 'curl', sides: false, begin: 35, end: 25, min: 50,
+    setup: () => 'Stand side-on to the camera with your arms straight by your sides.',
+    todo: () => 'Curl both arms up together without moving your upper arms, then lower slowly until they are straight.',
+    required: nearArm,
+    ready: f => (elbowOf(f, nearSide(f)) < 130 ? 'Let your arms hang straight' : null),
+    read: (f, base) => {
+      const s = nearSide(base[0]), d = facing(base[0]), p = sidePts(f, s), bend = 180 - elbowOf(f, s), up = (g: Frame) => { const q = sidePts(g, s); return lean(q.hip, q.shoulder, d) }, arm = (g: Frame) => { const q = sidePts(g, s); return Math.atan2((q.elbow.x - q.shoulder.x) * d, q.elbow.y - q.shoulder.y) * 180 / Math.PI }
+      return { v: bend - at(base, b => 180 - elbowOf(b, s)), bend, back: at(base, up) - lean(p.hip, p.shoulder, d), drift: arm(f) - at(base, arm) }
+    },
+    faults: [
+      { id: 'swing', at: 'live', when: r => r.back > 9, cue: 'Stand still, don’t swing', tip: 'You swung your body to lift the weight. Use less weight and keep your trunk still.' },
+      { id: 'drift', at: 'live', when: r => r.drift > 16 && r.back < 9, cue: 'Keep your elbows by your sides', tip: 'Your elbows moved forward. Pin them to your sides.' },
+      { id: 'short', at: 'end', when: r => r.bend < 100, cue: 'Curl all the way up', tip: 'Curl higher, until your hands are near your shoulders.' },
+      drop,
+    ],
+    easier: 'Use less weight, or do one arm at a time.', blind: 'Side-on, the camera only judges the arm nearest to it. Swap sides between sets.',
+  },
   gobletSquat: {
     mode: 'reps', count: 8, like: () => 'squatSide', sides: false, begin: 10, end: 6, min: 14,
     setup: () => 'Stand side-on to the camera with a chair behind you, feet shoulder width apart.',
@@ -130,8 +248,8 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
     required: () => both('shoulder', 'elbow', 'hip'),
     read: f => { const a = (s: Side) => { const p = sidePts(f, s); return angleAt(p.hip, p.shoulder, p.elbow) }; const l = a('L'), r = a('R'); return { v: (l + r) / 2, gap: l - r } },
     faults: [
-      { id: 'left', at: 'end', when: r => r.gap < -18, cue: 'Bring your left arm up level with your right', tip: 'Your left arm stayed lower. Move only as high as both arms can go together.' },
-      { id: 'right', at: 'end', when: r => r.gap > 18, cue: 'Bring your right arm up level with your left', tip: 'Your right arm stayed lower. Move only as high as both arms can go together.' },
+      { id: 'left', at: 'end', when: r => r.v > 28 && r.gap < -18, cue: 'Bring your left arm up level with your right', tip: 'Your left arm stayed lower. Move only as high as both arms can go together.' },
+      { id: 'right', at: 'end', when: r => r.v > 28 && r.gap > 18, cue: 'Bring your right arm up level with your left', tip: 'Your right arm stayed lower. Move only as high as both arms can go together.' },
     ],
     easier: 'Step your feet forward from the wall and stop at shoulder height.', blind: 'The camera can’t see your lower back coming off the wall. Keep your ribs down.',
   },
@@ -196,21 +314,27 @@ function watcher(faults: Fault[]) {
 }
 
 /** Turns an exercise into something the camera runner can play, plus a summary of how it went. */
-export function makeCoach(id: ExerciseId, side: Side): { check: Check; summary: () => SetSummary } {
-  const spec = COACHED[id]!, name = side === 'L' ? 'left' : 'right'
-  const like = checkById(spec.like(side))
+export function makeCoach(id: ExerciseId, side: Side, target?: number): { check: Check; summary: () => SetSummary } {
+  const spec: Spec = { ...COACHED[id]! }, name = side === 'L' ? 'left' : 'right'
+  if (target) { if (spec.mode === 'reps') spec.count = target; else spec.seconds = target }
+  const known = CHECKS.find(c => c.id === spec.like(side))
+  const like: Pick<Check, 'id' | 'name' | 'view' | 'required' | 'ready'> = known ?? { id: spec.like(side) as CheckId, name: id, view: spec.view!, required: () => [] }
   const w = watcher(spec.faults)
   const sum: SetSummary = { mode: spec.mode, done: 0, clean: 0, target: spec.mode === 'reps' ? spec.count : spec.seconds, tips: [] }
 
   const repCoach = (sp: RepSpec) => (base: Frame[]): Recorder => {
-    let start = 0, from = Infinity, top = base[0], rep: { t0: number; low: number; r: Reading; faults: Set<string>; ok: boolean } | null = null, nagged = -Infinity, praise = 0
+    let start = 0, lastRep = 0, away = 0, backAt = 0, from = Infinity, top = base[0], rep: { t0: number; low: number; r: Reading; faults: Set<string>; ok: boolean } | null = null, nagged = -Infinity, praise = 0
     let message = ''
     return {
       push(f) {
         if (!start) start = f.t
         const r = sp.read(f, base, rep ? top : f, side)
         const label = () => message || `${sum.done} of ${sp.count}`
-        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || f.t - start > 150000, ...o })
+        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || f.t - start > Math.max(150000, sp.count * 12000) || over(f), ...o })
+        // Stopping short of the target is normal, so a pause or getting out of position ends the set.
+        away = spec.inPose && !spec.inPose(f) ? away || f.t : 0
+        const over = (g: Frame) => sum.done > 0 && ((!rep && g.t - lastRep > 15000) || (away > 0 && g.t - away > 2500))
+        if (away) { rep = null; return out() }
         if (!r) return out()
         if (!rep) {
           from = sp.relative ? Math.min(from, r.v) : 0
@@ -228,13 +352,16 @@ export function makeCoach(id: ExerciseId, side: Side): { check: Check; summary: 
         if (d > best) { rep.low = f.t; rep.r = r; peak = true }
         const bad = w.live(f.t, r)
         bad.forEach(b => rep!.faults.add(b.id))
-        if (d < (sp.relative ? Math.max(sp.end, best * 0.4) : sp.end)) {
-          const deep = { ...rep.r, v: best, lowerMs: rep.low - rep.t0 }, faults = rep.faults
-          rep = null; from = Infinity; message = ''
-          if (best < sp.min) return out() // a wobble, not a repetition
+        // A tracking glitch can look like standing up for a frame or two, so the return has to last.
+        if (d >= (sp.relative ? Math.max(sp.end, best * 0.4) : sp.end)) backAt = 0
+        else backAt ||= f.t
+        if (backAt && f.t - backAt >= 130) {
+          const deep = { ...rep.r, v: best, lowerMs: rep.low - rep.t0, backMs: backAt - rep.low }, faults = rep.faults, took = backAt - rep.t0
+          rep = null; backAt = 0; from = Infinity; message = ''
+          if (best < sp.min || took < 500) return out() // a wobble, not a repetition
           const ends = sp.faults.filter(x => x.at === 'end' && x.when(deep))
           ends.forEach(x => faults.add(x.id))
-          sum.done++; w.add(faults)
+          sum.done++; lastRep = f.t; w.add(faults)
           if (!faults.size) sum.clean++
           const finished = sum.done >= sp.count
           let say = `${sum.done}`
@@ -252,7 +379,7 @@ export function makeCoach(id: ExerciseId, side: Side): { check: Check; summary: 
   }
 
   const holdCoach = (sp: HoldSpec) => (base: Frame[]): Recorder => {
-    let start = 0, last = 0, held = 0, clean = 0, nagged = -Infinity, bad0 = '', half = false, was = false
+    let start = 0, last = 0, lastIn = 0, held = 0, clean = 0, nagged = -Infinity, bad0 = '', half = false, was = false
     return {
       push(f) {
         if (!start) { start = last = f.t; nagged = f.t }
@@ -263,9 +390,9 @@ export function makeCoach(id: ExerciseId, side: Side): { check: Check; summary: 
           bad0 = ''
           const say = f.t - nagged > (was ? 1500 : 5000) ? sp.back(name) : undefined
           if (say) { nagged = f.t; was = false }
-          return { fraction: held / sp.seconds / 1000, label: sp.back(name), peak: false, done: f.t - start > 120000, say, bad: f.t - start > 4000 }
+          return { fraction: held / sp.seconds / 1000, label: sp.back(name), peak: false, done: f.t - start > Math.max(120000, sp.seconds * 2500) || (held > 3000 && f.t - lastIn > 10000), say, bad: f.t - start > 4000 }
         }
-        was = true; nagged = f.t
+        was = true; nagged = lastIn = f.t
         held += dt
         const bad = w.live(f.t, r)[0]
         if (!bad) { clean += dt; bad0 = '' } else if (bad.id !== bad0) { w.add([bad.id]); bad0 = bad.id }
@@ -280,7 +407,7 @@ export function makeCoach(id: ExerciseId, side: Side): { check: Check; summary: 
 
   return {
     check: {
-      ...like, near: spec.sides && like.view === 'side' ? side : undefined, leg: spec.leg, bent: spec.bent, keys: undefined,
+      ...like, near: spec.sides && like.view === 'side' ? side : undefined, leg: spec.leg, bent: spec.bent, floor: spec.floor, patient: spec.patient, keys: undefined,
       setup: spec.setup(name), todo: spec.todo(name), say: `${spec.setup(name)} When I say go: ${spec.todo(name)}`,
       required: spec.required ? f => spec.required!(f, side) : spec.leg ? f => onSide(frontLeg(f), 'shoulder', 'hip', 'knee', 'ankle', ...(id === 'kneeToWall' ? ['heel', 'toe'] : [])) : like.required,
       ready: spec.leg ? like.ready : spec.ready,
