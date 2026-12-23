@@ -47,3 +47,4 @@ footer { margin-top:2.5rem } footer button { margin:0 .6rem .5rem 0 }
 .plan > li { display:flex; align-items:flex-start; gap:.6rem; padding-right:.8rem } .plan > li > details { flex:1; min-width:0 } .plan > li > button { margin:.75rem 0; flex:none }
 .review { justify-content:flex-start } .review > * { flex:none } .review .quiet { color:#b9ccd1 } .review th,.review td { border-color:rgb(255 255 255/.25) } .review table { max-width:460px } .review .tips { margin:.4rem 0; padding-left:1.3rem; font-size:1.15rem; max-width:52ch } .review .notice { color:var(--ink) } .row { display:flex; flex-wrap:wrap; gap:.6rem }
 .reviewing { grid-template:1fr/1fr } .review { background:#0b2227 } .review > * { width:100%; max-width:680px; margin-left:auto; margin-right:auto }
+@media (max-width:560px) { .plan > li { flex-direction:column; gap:0; padding-right:0 } .plan > li > details { width:100% } .plan > li > button { margin:0 1.2rem 1rem } }
