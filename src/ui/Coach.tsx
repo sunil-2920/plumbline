@@ -100,7 +100,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     <aside className="panel" hidden={review}>
       <p className="step">{step}</p>
       <h1>{x.name}</h1>
-      <Figure id={like} exercise={id} side={side} label={`Demonstration: ${text.todo}`} />
+      <Figure detail id={like} exercise={id} side={side} label={`Demonstration: ${text.todo}`} />
       <p><b>Get ready.</b> {text.setup}</p>
       <p><b>Then.</b> {text.todo}</p>
       <div className="controls">

@@ -1,10 +1,10 @@
 import type { CoachId as ExerciseId } from '../workout/moves'
 import type { Frame, Side } from '../pose/types'
-import { simulate, type Body } from '../sim/body'
+import { simulate, type Body, type V } from '../sim/body'
 import { COACHED } from './coach'
 
 /** A made-up person doing an exercise: repetitions repeat, stretches are held. */
-export function simulateExercise(id: ExerciseId, side: Side, sec: number, b: Body, w = 1280, h = 720, noise = 0): Frame {
+export function simulateExercise(id: ExerciseId, side: Side, sec: number, b: Body, w = 1280, h = 720, noise = 0): Frame & { world: V[] } {
   const like = COACHED[id]!.like(side)
   let t = sec, body = b
   if (sec > 0) {

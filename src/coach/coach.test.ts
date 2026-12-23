@@ -12,7 +12,7 @@ function play(id: ExerciseId, side: Side, body: Body, change?: (f: Frame, sec: n
   let go = 0, s: Status | undefined
   for (let t = 1; t < max; t += 33) {
     const sec = go ? (t - go) / 1000 : -1
-    let f = { ...simulateExercise(id, side, sec, body, 1280, 720, 2), t }
+    let f: Frame = { ...simulateExercise(id, side, sec, body, 1280, 720, 2), t }
     if (change) f = change(f, sec)
     s = run.update(t, sm.next(run.prepare(f)))
     if (s.phase === 'record' && !go) go = t + 400

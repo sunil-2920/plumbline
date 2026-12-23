@@ -36,3 +36,6 @@ Limits come from the real tracker on a drawn figure with drawn dumbbells, not fr
 
 ## What counts
 Only good repetitions count, and a hold's timer only runs while the form is good. A repetition with any fault in `src/coach/coach.ts` is named and not counted, unless the fault is `soft` (lowering too fast is only a reminder). Limits leave a margin above what good form reads with the real tracker, so nobody needs exact angles. `coach.test.ts` plays every exercise against every other movement and checks that none of them count.
+
+## The 3D person
+`src/figure/` draws the demonstrations with plain WebGL and no extra library. `shape.ts` models the body once from simple solids, `pose.ts` bends it using the 3D points from `src/sim/body.ts`, `scene.ts` holds each exercise's angle, props, muscles and usual mistake, and `render.ts` draws it. All figures share one WebGL picture. Browsers without WebGL get the stick figure.

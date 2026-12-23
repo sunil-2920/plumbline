@@ -9,7 +9,7 @@ export interface Body { shin: number; ankleMax: number; trunk: number; kneeInL: 
 export const HEALTHY: Body = { shin: 32, ankleMax: 41, trunk: 36, kneeInL: 0, kneeInR: 0, shift: 0, heel: 0, arm: 172, arch: 3, head: 10, shoulderTilt: 0.5, hipTilt: 0.3, hold: 99, er: 92, ir: 65, ham: 170, hipIr: 36, hipEr: 38, hipExt: 18, bendL: 29, bendR: 28, neckL: 40, neckR: 41, fold: 84, step: 74, stepDiff: 0, cadence: 108, walkLean: 3, lunge: 95, lungeLean: 8, slKnee: 2, slHip: 2, slSway: 3, armL: 168, armR: 166, backL: 60, backR: 62 }
 export const STIFF: Body = { shin: 18, ankleMax: 25, trunk: 58, kneeInL: 13, kneeInR: 3, shift: 0, heel: 14, arm: 148, arch: 14, head: 27, shoulderTilt: 4, hipTilt: 0.3, hold: 7, er: 62, ir: 33, ham: 142, hipIr: 15, hipEr: 25, hipExt: 4, bendL: 28, bendR: 14, neckL: 38, neckR: 22, fold: 45, step: 48, stepDiff: 18, cadence: 74, walkLean: 11, lunge: 62, lungeLean: 32, slKnee: 14, slHip: 10, slSway: 13, armL: 130, armR: 166, backL: 58, backR: 22, sag: 24, pushElbow: 125, pressTop: 172, pressLag: 45, curlSwing: 18, curlDrift: 10, curlTop: 140, rdl: 55, rdlKnee: 20, barOut: 0.25 }
 
-type V = [number, number, number] // x: person's left, y: up, z: forward. Metres.
+export type V = [number, number, number] // x: person's left, y: up, z: forward. Metres.
 const R = Math.PI / 180, SHIN = 0.42, THIGH = 0.42, TRUNK = 0.5
 // Ankle to toe: its length, and its slope when the foot is flat.
 const AT = Math.hypot(0.15, 0.06), FLAT = Math.atan2(0.06, 0.15)
@@ -24,7 +24,7 @@ function bendKnee(h: V, a: V): V {
 const swing = (sec: number, a: number, b: number) => sec <= 0 ? 0 : sec < 3 ? a * smooth(sec / 3) : sec < 7 ? a : sec < 10 ? a + (b - a) * smooth((sec - 7) / 3) : b
 
 /** Seconds into the movement (negative while getting ready) → a body picture. */
-export function simulate(id: CheckId, sec: number, b: Body = HEALTHY, w = 1280, h = 720, noise = 0): Frame {
+export function simulate(id: CheckId, sec: number, b: Body = HEALTHY, w = 1280, h = 720, noise = 0): Frame & { world: V[] } {
   const moving = sec > 0
   const cyc = moving ? (sec % 3.4) / 3.4 : 0
   const down = (id.startsWith('squat') || id.startsWith('lunge')) && moving ? smooth(cyc < 0.45 ? cyc / 0.45 : cyc < 0.6 ? 1 : cyc < 0.9 ? 1 - (cyc - 0.6) / 0.3 : 0) : 0
@@ -207,7 +207,7 @@ export function simulate(id: CheckId, sec: number, b: Body = HEALTHY, w = 1280, 
   const scale = h * 0.45, floor = h * 0.93
   const seed = (i: number) => { const x = Math.sin((sec + 10) * 997 + i * 131.7) * 43758.5; return (x - Math.floor(x) - 0.5) * 2 * noise }
   return {
-    t: sec * 1000, w, h,
+    t: sec * 1000, w, h, world: pts,
     pts: pts.map((p, i): Pt => ({
       x: w / 2 + (side ? (near === 'L' ? -1 : 1) * (p[2] + along) : p[0]) * scale + seed(i),
       y: floor - p[1] * scale + seed(i + 50),
