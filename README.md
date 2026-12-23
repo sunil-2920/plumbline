@@ -1,0 +1,31 @@
+# Plumbline
+
+A guided movement check that runs in the browser on a laptop or phone. MediaPipe tracks the body on the device; no video is uploaded.
+
+- `npm run dev` then open http://localhost:5199
+- `npm run dev:phone` then open the https "Network" address on a phone on the same Wi-Fi and accept the self-signed certificate warning
+- `npm test` checks the measurements against simulated bodies with known angles
+- Add `?sim=stiff` or `?sim=healthy` to the address to try the app without a camera
+
+| Where | What |
+|---|---|
+| `src/analysis/checks.ts` | The movements, and how each is measured |
+| `src/analysis/findings.ts` | Cut-offs (`LIMITS`) and what they might mean. **Needs physiotherapist review** |
+| `src/analysis/exercises.ts` | Exercise content. **Needs physiotherapist review** |
+| `src/analysis/runner.ts` | Positioning, countdown, and rejecting bad tracking |
+| `src/pose/` | Tracker, smoothing, drawing. Swap the tracker by writing another `PoseSource` |
+
+## Known limits
+Not clinically validated. Cut-offs are provisional. Tested against drawn figures, not yet against real people measured by a physiotherapist.
+Shoulder rotation is the least proven check: the tracker could not place the test figure's arm when it pointed at the camera. Neck side bend read about 30% low, and arms-out about 15 degrees low.
+Inward knee drift is under-read, by about half on one leg. Lunge depth was close on three of four trials and 20 degrees off on the fourth.
+The tracker reads a back as a front, so the behind-the-back check cannot confirm the person turned around.
+Side-on, walking cannot tell which leg takes the shorter step.
+
+## Form coach
+`src/coach/coach.ts` holds the 10 exercises the camera can judge: the camera view, how a repetition or hold is measured, the faults, the spoken cues and what the camera cannot see. Every other exercise shows steps and, for held stretches, a timer.
+A fault must last 0.3 s before it counts, the same cue repeats at most every 12 s, and a fault seen in only one repetition is corrected live but not reported.
+Limits were set from the real tracker on a drawn figure, not on people. Heel lift in a squat was dropped because good and bad form read almost the same. In knee-to-wall about half the lifted-heel repetitions were caught.
+
+## Publishing
+`npm run deploy` builds the app and replaces the `gh-pages` branch, which GitHub Pages serves.
