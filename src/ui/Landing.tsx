@@ -1,27 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { COACHED } from '../coach/coach'
 import { MOVES, type MoveId } from '../workout/moves'
 import { Figure } from './Figure'
 import { GROUPS } from './groups'
 import { Brand } from './Shell'
-
-const LOOP = 3.4 // seconds in one repetition of the demonstration
-/** The coach at work: good repetitions count, the third does not. */
-function HeroDemo() {
-  const [now, setNow] = useState({ n: 0, bad: false, end: false })
-  useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => {
-      const s = performance.now() / 1000, rep = Math.floor(s / LOOP) % 9, end = s % LOOP > 1.5, bad = rep === 2, n = (rep > 2 ? rep - 1 : Math.min(rep, 2)) + (end && !bad ? 1 : 0)
-      setNow(o => (o.n === n && o.bad === bad && o.end === end ? o : { n, bad, end }))
-    }, 100)
-    return () => clearInterval(t)
-  }, [])
-  const no = now.bad && now.end
-  return <div className={`stand ${no ? 'no' : ''}`}><i className="plumb" aria-hidden="true" />
-    <Figure id="squatSide" exercise="squat" wrong={now.bad} label="A 3D person squatting while the app counts the good repetitions" />
-    <p className="verdict" aria-hidden="true">{no ? <><b>Not counted</b> Chest up</> : <><b>{now.n} of 8</b> Good form</>}</p></div>
-}
+import { RepDemo } from './Stage'
 
 /** Pick an exercise and see good form, the usual mistake, and what the coach listens for. */
 function Try() {
@@ -49,7 +32,7 @@ export function Landing({ returning }: { returning: boolean }) {
         <p>Stand in front of your camera. Everform measures how you move, builds your daily plan, and corrects your form while you train.</p>
         <p className="cta"><a className="btn hot-btn" href={open}>{returning ? 'Go to today’s plan' : 'Check how I move'}</a><a className="btn" href="#/exercises">Try one exercise</a></p>
         <p className="small">Free, with no account. Your video never leaves your device.</p></div>
-        <HeroDemo /></div></section>
+        <div className="stand"><RepDemo /></div></div></section>
 
     <section className="band" id="how"><h2>From one check to a daily habit</h2>
       <ol className="steps">

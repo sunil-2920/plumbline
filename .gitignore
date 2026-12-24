@@ -11,3 +11,4 @@ public/wasm
 keystore.properties
 android/local.properties
 store/out
+.DS_Store

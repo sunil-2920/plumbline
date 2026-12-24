@@ -1,9 +1,11 @@
-import { dayOf, formChange, markOf, streak, type Days, type Programme } from '../plan/daily'
+import { dayOf, doneOn, formChange, markOf, shift, streak, type Days, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
-import { INFO } from '../workout/moves'
+import { INFO, type CoachId } from '../workout/moves'
 import { TRACKED, type Visit } from './history'
 import { NATIVE } from './native'
-import { Calendar, workoutDays } from './Today'
+import { Figure } from './Figure'
+import { Stage, worked } from './Stage'
+import { Calendar, list, workoutDays } from './Today'
 
 const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
 
@@ -16,7 +18,10 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
     return seen.length > 1 ? [{ t, a: Math.round(seen[0].numbers[t.key]), b: Math.round(seen.at(-1)!.numbers[t.key]) }] : []
   })
   const moved = rows.filter(r => Math.abs(r.b - r.a) >= 5).sort((x, y) => (y.b - y.a) * y.t.better - (x.b - x.a) * x.t.better)
+  const week = Array.from({ length: 7 }, (_, i) => shift(today, -i)), ids = new Set<CoachId>([...week.flatMap(d => doneOn(days, d)), ...sessions().filter(x => week.includes(dayOf(new Date(x.date)))).flatMap(x => x.sets.map(y => y.move))]), used = worked([...ids])
   return <main className="page"><h1>Progress</h1>
+    <Stage hue="ink" className="feature map"><Figure spin id="postureFront" muscles={used.muscles} label={ids.size ? `A 3D person with these areas lit up: ${list(used.names)}` : 'A 3D person with no areas lit up yet'} />
+      <div className="cap"><h2>{ids.size ? `${used.names.length} area${used.names.length === 1 ? '' : 's'} in 7 days` : 'Light up your body'}</h2><p>{ids.size ? `${list(used.names).replace(/^./, c => c.toUpperCase())}.` : 'Every exercise you finish lights up the areas it works. They fade after seven days.'}</p>{!ids.size && <a className="btn" href="#/exercises">Pick an exercise</a>}</div></Stage>
     <dl className="stats"><div><dd>{s.now}</dd><dt>day streak</dt></div><div><dd>{s.best}</dd><dt>best streak</dt></div><div><dd>{active}</dd><dt>active day{active === 1 ? '' : 's'}</dt></div><div><dd>{past.length}</dd><dt>body check{past.length === 1 ? '' : 's'}</dt></div></dl>
     <div className="halves">
       <section className="tile"><h2>Last four weeks</h2><Calendar weeks={4} mark={mark} today={today} />
@@ -29,6 +34,6 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
         : <><p>{past.length ? `You’ve done one check, on ${new Date(past[0].date).toLocaleDateString()}. Repeat it after two weeks to see what changed.` : 'Your first check sets the starting point. Repeat it after two weeks to see what changed.'}</p><p><a className="btn" href="#/check">{past.length ? 'Repeat the check' : 'Do a body check'}</a></p></>}</section></div>
     <p className="quiet">All of this stays on this device. {NATIVE ? 'Deleting the app removes it.' : 'Clearing browser data removes it.'}
       {(programmes.length > 0 || Object.keys(days).length > 0) && <> <button className="link" onClick={() => { if (confirm('Delete your daily plan, streak and exercise history from this device?')) onForgetPlan() }}>Delete plan and history</button></>}
-      {past.length > 0 && <> <button className="link" onClick={() => { if (confirm('Delete all saved check results from this device?')) onForgetChecks() }}>Delete check results</button></>}</p>
+      {past.length > 0 && <> <button className="link" onClick={() => { if (confirm('Delete all saved check results from this device?')) onForgetChecks() }}>Delete check results</button></>} <a href="#/about">About Everform</a></p>
   </main>
 }

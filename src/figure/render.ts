@@ -25,7 +25,7 @@ void main() {
   if (uProp < 0.5) {
     float u = (x - 0.18) * 0.669 - (vP.y - 1.42) * 0.743;
     float isArm = step(0.17 + 0.35 * max(1.3 - vP.y, 0.0), x) * step(0.0, u);
-    vec3 skin = vec3(0.80, 0.58, 0.45), shirt = vec3(0.23, 0.45, 0.50), shorts = vec3(0.10, 0.19, 0.23), hair = vec3(0.17, 0.11, 0.09);
+    vec3 skin = vec3(0.80, 0.58, 0.45), shirt = vec3(0.90, 0.92, 0.91), shorts = vec3(0.17, 0.30, 0.34), hair = vec3(0.17, 0.11, 0.09);
     c = skin;
     float collar = edge(1.395, vP.y) * (1.0 - edge(0.083, length(vec2(x, vP.z + 0.01))));
     collar = max(collar, edge(1.5, vP.y));
@@ -46,7 +46,7 @@ void main() {
   float key = max(dot(n, uL), 0.0), sky = 0.5 + 0.5 * n.y, rim = pow(1.0 - max(dot(n, e), 0.0), 3.0);
   float spec = pow(max(dot(n, normalize(uL + e)), 0.0), 32.0) * gloss;
   vec3 light = vec3(1.0, 0.97, 0.92) * key * 0.72 + mix(vec3(0.34, 0.33, 0.33), vec3(0.56, 0.62, 0.66), sky) * vS;
-  gl_FragColor = vec4((c * light + spec + rim * 0.10) * uAlpha, uAlpha);
+  gl_FragColor = vec4((c * light + spec + rim * vec3(0.22, 0.25, 0.27)) * uAlpha, uAlpha);
 }`
 type M4 = Float32Array
 const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
@@ -137,7 +137,7 @@ export function render(ctx: CanvasRenderingContext2D, scene: Scene, sec: number,
   for (const b of boxes) if (!b.soft) draw(st.box, one(place(b.at, b.size)), [1, 1, 1], 1, true)
   for (const b of bells) draw(st.rod, one(place(b, [1, 1, 1])), [1, 1, 1], 1, true)
   gl.disable(gl.STENCIL_TEST); gl.enable(gl.DEPTH_TEST)
-  for (const b of boxes) if (b.soft) { gl.depthMask(false); draw(st.box, one(place(b.at, b.size)), [0.86, 0.92, 0.94], 0.38); gl.depthMask(true) }
+  for (const b of boxes) if (b.soft) { gl.depthMask(false); draw(st.box, one(place(b.at, b.size)), [1.1, 1.12, 1.12], 0.3); gl.depthMask(true) }
   for (const b of boxes) if (!b.soft) draw(st.box, one(place(b.at, b.size)), [0.74, 0.79, 0.8])
   for (const b of bells) draw(st.rod, one(place(b, [1, 1, 1])), [0.2, 0.25, 0.28])
   for (const s of scene.straps?.(w) ?? []) draw(st.box, one(strip(s)), s.color)

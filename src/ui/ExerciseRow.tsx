@@ -1,9 +1,10 @@
 import { INFO, type CoachId } from '../workout/moves'
 import { Figure, likeOf } from './Figure'
+import { hueOf } from './Stage'
 
 export const doseOf = (id: CoachId) => INFO[id].dose.replace(/, (daily|3 days a week)$/, '')
 /** A still of the 3D person. */
-export const Thumb = ({ id }: { id: CoachId }) => <span className="thumb" aria-hidden="true"><Figure still id={likeOf(id)} exercise={id} label="" /></span>
+export const Thumb = ({ id }: { id: CoachId }) => <span className={`thumb ${hueOf(id)}`} aria-hidden="true"><Figure still id={likeOf(id)} exercise={id} label="" /></span>
 
 /** One exercise in a list. The whole row opens its page. */
 export function ExerciseRow({ id, note, done }: { id: CoachId; note?: string; done?: boolean }) {
