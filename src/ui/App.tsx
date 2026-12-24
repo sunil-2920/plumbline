@@ -26,7 +26,7 @@ import { welcomed, Welcome } from './Welcome'
 import { Workout } from './Workout'
 
 const FLAGS = ['Chest pain, or dizziness or fainting', 'Surgery, a fracture or a serious injury in the last 3 months', 'New numbness, tingling or weakness in an arm or leg', 'New loss of bladder or bowel control', 'Severe pain, or pain that wakes you at night', 'A doctor has told me not to exercise']
-const PAGES = { about: 'Everform: good form, every rep', welcome: 'Welcome', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout', session: 'Today’s session' }
+const PAGES = { about: 'Everform: good form, every rep', welcome: 'Welcome', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout', do: 'Exercise', session: 'Today’s session' }
 type Page = keyof typeof PAGES
 const isPage = (p: string): p is Page => Object.hasOwn(PAGES, p)
 const isExercise = (x?: string): x is CoachId => !!x && Object.hasOwn(INFO, x)
@@ -91,24 +91,26 @@ export function App() {
     onSet={(side, sum, easy) => { record((d, t) => addSet(d, t, arg, side, sum, easy)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
   if (page === 'session' && current) return <Session items={due(programmes, now)} log={days[now] ?? {}} streak={streak(programmes, days, workoutDays(), now).now} onExit={() => go('today', true)} onSet={(id, side, sum, easy) => record((d, t) => addSet(d, t, id, side, sum, easy))} onTimed={id => record((d, t) => addTimed(d, t, id))}
     onHurt={id => changePlan(leaveOut(programmes, id, true))} />
+  if (page === 'do' && isExercise(arg) && !isCoached(arg) && (safe || inPlan(arg))) return <Session alone items={[{ id: arg as ExerciseId, why: '' }]} log={{}} streak={0} onExit={() => go(`exercise/${arg}`, true)} onSet={() => {}} onTimed={id => record((d, t) => addTimed(d, t, id))}
+    onHurt={id => { if (inPlan(id)) changePlan(leaveOut(programmes, id, true)) }} />
   if (page === 'welcome') return <Welcome minutes={mins(QUICK, unsteady)} onTry={() => { history.replaceState(null, '', '#/exercise/squat'); coach('squat') }} onCheck={() => go('check', true)} onLook={() => go('today', true)} />
   if (page === 'about') return <Landing returning={returning || !!current} />
   if (page === 'stop') return <main className="page narrow"><h1>Please see a professional first</h1><p>What you ticked needs a person to look at it before you do movement tests.</p>
     <p><b>Get urgent care now</b> for chest pain, fainting, sudden weakness, or new loss of bladder or bowel control. For the others, contact your doctor or physiotherapist.</p>
     <button onClick={() => go('safety', true)}>Change my answers</button></main>
-  if (page === 'safety') return <main className="page narrow"><h1>Before you move</h1><p className="lede">Tick anything that applies to you.</p>
+  if (page === 'safety') return <main className="page narrow safety"><h1>Before you move</h1><p className="lede">Tick anything that applies to you.</p>
     <fieldset>{FLAGS.map(f => <label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={() => setFlags(toggle(flags, f))} />{f}</label>)}</fieldset>
     <fieldset><label><input type="checkbox" checked={unsteady} onChange={() => setUnsteady(!unsteady)} /><span>I’ve fallen in the past year or often feel unsteady <small>Leaves out the checks done on one leg</small></span></label></fieldset>
-    <button className="primary" onClick={() => { if (flags.length) return go('stop', true); setSafe(true); if (wanted.current) wanted.current(unsteady); else go('today', true) }}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button><button onClick={() => back('today')}>Back</button></main>
+    <button className="go" onClick={() => { if (flags.length) return go('stop', true); setSafe(true); if (wanted.current) wanted.current(unsteady); else go('today', true) }}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button><button onClick={() => back('today')}>Back</button></main>
 
   if (page === 'train' || page === 'workout') return <Workout running={page === 'workout' && safe} onStart={() => guard(() => go('workout', !safe))} onStop={() => go('train', true)} />
   if (page === 'exercises') return <Shell tab="train"><Library /></Shell>
-  if ((page === 'exercise' || page === 'coach') && isExercise(arg)) { const item = inPlan(arg), id = arg as ExerciseId, d = days[now]?.[id]
-    return <Shell tab={item ? 'today' : 'train'}><ExercisePage key={arg} id={arg} onCoach={() => coach(arg)} onBack={() => back(item ? 'today' : 'exercises')}
+  if ((page === 'exercise' || page === 'coach' || page === 'do') && isExercise(arg)) { const item = inPlan(arg), id = arg as ExerciseId, d = days[now]?.[id]
+    return <Shell tab={item ? 'today' : 'train'}><ExercisePage key={arg} id={arg} onCoach={() => coach(arg)} onGuide={() => { if (item) go(`do/${arg}`); else guard(() => go(`do/${arg}`, !safe)) }} onBack={() => back(item ? 'today' : 'exercises')}
       plan={item && { why: item.why, done: isDone(id, d), ticked: !!d?.ticked, out: current!.out.includes(id), onTick: () => record((x, t) => tick(x, t, id)), onOut: out => changePlan(leaveOut(programmes, id, out)) }} /></Shell> }
   if (page === 'progress') return <Shell tab="progress"><Progress programmes={programmes} days={days} past={past} onForgetPlan={() => { clearDaily(); setProgrammes([]); setDays({}) }} onForgetChecks={() => { clearVisits(); setPast([]) }} /></Shell>
   if (page === 'report' && results.length) return <Shell tab="check"><ReportView onDaily={daily} hasDaily={!!current} key={results.map(r => r.id + r.quality).join()} results={results} before={before} unsteady={unsteady} onHome={() => go('today')} onCoach={coach} onRedo={x => guard(() => { setRedo(true); setRun(x); go('live') })} /></Shell>
-  if (page === 'today' || page === 'session' || page === 'exercise' || page === 'coach') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={() => go('session')} /> : <NoPlan minutes={mins(QUICK, unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
+  if (page === 'today' || page === 'session' || page === 'exercise' || page === 'coach' || page === 'do') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={() => go('session')} /> : <NoPlan minutes={mins(QUICK, unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
   return <Shell tab="check"><CheckPage picked={picked} unsteady={unsteady} past={past} hasReport={results.length > 0} onPick={setPicked}
     onStart={() => guard(u => { const ids = idsFor(picked, u); if (!ids.length) return go('check', true); setRedo(false); setResults([]); setRun(ids); go('live', !safe) })} /></Shell>
 }

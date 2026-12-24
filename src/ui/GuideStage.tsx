@@ -3,6 +3,7 @@ import { EXERCISES, type ExerciseId } from '../analysis/exercises'
 import { doseShape } from '../plan/dose'
 import { useAwake } from './awake'
 import { Figure, likeOf } from './Figure'
+import { toneOf } from './tone'
 import { PauseMenu } from './PauseMenu'
 import type { Voice } from './voice'
 
@@ -47,7 +48,7 @@ export function GuideStage({ id, n, of, turn, overlay, voice, hurt, onEnd, onExi
 
   const p = parts[Math.min(at.part, parts.length - 1)], left = Math.max(0, Math.ceil(p.secs - at.t)), rep = d.reps && Math.min(d.reps, Math.floor(at.t / d.pace) + 1)
   const again = () => { clock.current = { part: at.part, t: 0 }; spoken.current = ''; setAt(clock.current); setPaused(false) }
-  return <div className={`live guide ${review ? 'reviewing' : ''}`}>
+  return <div className={`live guide ${toneOf(id)} ${review ? 'reviewing' : ''}`}>
     <div className="stage">
       {!review && <><Figure id={likeOf(id)} exercise={id} label={`Demonstration: ${x.name}`} />
         <p className={`score ${p.work ? '' : 'soon'}`} role="timer"><b>{p.work && rep ? rep : left}</b><span>{!p.work ? 'Get ready' : rep ? `of ${d.reps}` : 'seconds left'}</span></p>

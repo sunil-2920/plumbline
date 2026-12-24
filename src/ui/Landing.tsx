@@ -4,13 +4,14 @@ import { MOVES, type MoveId } from '../workout/moves'
 import { Figure } from './Figure'
 import { GROUPS } from './groups'
 import { Brand } from './Shell'
+import { toneOf } from './tone'
 import { RepDemo } from './Stage'
 
 /** Pick an exercise and see good form, the usual mistake, and what the coach listens for. */
 function Try() {
   const [id, setId] = useState<MoveId>('pushup'), cues = [...new Set(COACHED[id]!.faults.map(f => f.cue))]
   return <div className="try"><div className="presets" role="group" aria-label="Exercise">{(Object.keys(MOVES) as MoveId[]).map(m => <button key={m} aria-pressed={m === id} onClick={() => setId(m)}>{MOVES[m].name}</button>)}</div>
-    <div className="trygrid"><Figure key={id} detail id={COACHED[id]!.like('L')} exercise={id} label={`Demonstration: ${MOVES[id].name}`} />
+    <div className={`trygrid ${toneOf(id)}`}><Figure key={id} detail id={COACHED[id]!.like('L')} exercise={id} label={`Demonstration: ${MOVES[id].name}`} />
       <div><h3>What you’ll hear when it slips</h3><ul className="cues">{cues.map(c => <li key={c}>{c}</li>)}</ul>
         <h3>What the camera can’t judge</h3><p>{COACHED[id]!.blind}</p></div></div></div>
 }
@@ -27,7 +28,7 @@ export function Landing({ returning }: { returning: boolean }) {
   const open = returning ? '#/today' : '#/check'
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   return <div className="land">
-    <section className="hero"><header className="landtop"><Brand to="#/about" /><nav aria-label="On this page"><button onClick={() => jump('how')}>How it works</button><button onClick={() => jump('checks')}>What it checks</button><button onClick={() => jump('questions')}>Questions</button></nav><a className="btn quietbtn" href="#/today">Open the app</a></header>
+    <section className="hero tone t-knee"><header className="landtop"><Brand to="#/about" /><nav aria-label="On this page"><button onClick={() => jump('how')}>How it works</button><button onClick={() => jump('checks')}>What it checks</button><button onClick={() => jump('questions')}>Questions</button></nav><a className="btn quietbtn" href="#/today">Open the app</a></header>
       <div className="herogrid"><div className="pitch"><h1>See how your body moves. Then move better.</h1>
         <p>Stand in front of your camera. Everform measures how you move, builds your daily plan, and corrects your form while you train.</p>
         <p className="cta"><a className="btn hot-btn" href={open}>{returning ? 'Go to today’s plan' : 'Check how I move'}</a><a className="btn" href="#/exercises">Try one exercise</a></p>
@@ -36,9 +37,9 @@ export function Landing({ returning }: { returning: boolean }) {
 
     <section className="band" id="how"><h2>From one check to a daily habit</h2>
       <ol className="steps">
-        <li><div className="pic"><Figure who="woman" id="overhead" label="A 3D person reaching overhead" /></div><h3>Check</h3><p>Follow a voice through simple movements: a squat, a reach, a few steps. The app measures your joints and shows what looks stiff or uneven.</p></li>
-        <li><div className="pic"><Figure id="ankleL" exercise="kneeToWall" label="A 3D person doing knee-to-wall rocks" /></div><h3>Plan</h3><p>You get up to six exercises chosen for what it found, spread over the week with rest days. Two are enough to keep your streak.</p></li>
-        <li><div className="pic"><Figure who="woman" id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /></div><h3>Train</h3><p>Exercise on camera. The coach counts out loud, corrects you as you move and times your rest, so your hands stay free.</p></li>
+        <li><div className="pic tone t-hip"><Figure who="woman" id="overhead" label="A 3D person reaching overhead" /></div><h3>Check</h3><p>Follow a voice through simple movements: a squat, a reach, a few steps. The app measures your joints and shows what looks stiff or uneven.</p></li>
+        <li><div className="pic tone t-ankle"><Figure id="ankleL" exercise="kneeToWall" label="A 3D person doing knee-to-wall rocks" /></div><h3>Plan</h3><p>You get up to six exercises chosen for what it found, spread over the week with rest days. Two are enough to keep your streak.</p></li>
+        <li><div className="pic tone t-shoulder"><Figure who="woman" id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /></div><h3>Train</h3><p>Exercise on camera. The coach counts out loud, corrects you as you move and times your rest, so your hands stay free.</p></li>
       </ol></section>
 
     <section className="band white"><h2>Only good repetitions count</h2><p className="lede">Pick an exercise, switch to the common mistake, and drag the person to see it from any side.</p><Try /></section>

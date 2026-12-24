@@ -1,3 +1,4 @@
+import { Thumb } from './ExerciseRow'
 import { useState } from 'react'
 import type { CheckId } from '../analysis/checks'
 import { EXERCISES, type ExerciseId } from '../analysis/exercises'
@@ -44,7 +45,7 @@ export function ReportView({ results, before, unsteady, onRedo, onHome, onCoach,
         <p><button className="go" onClick={() => onDaily(r.plan)}>Make this my daily plan</button></p>
         {hasDaily && <p className="quiet">It replaces your current daily plan. Your streak stays.</p>}
         <ul className="plan">{r.plan.map(p => { const x = EXERCISES[p.id]; return (
-          <li key={p.id}><details><summary><span><b>{x.name}</b><small>{x.dose}</small></span></summary>
+          <li key={p.id}><details><summary><Thumb id={p.id} /><span><b>{x.name}</b><small>{x.dose}</small></span></summary>
             <ExerciseSteps id={p.id} /><p><b>Chosen because:</b> {p.why.charAt(0).toLowerCase() + p.why.slice(1)}.</p></details>{isCoached(p.id) && <button className="primary" onClick={() => onCoach(p.id)} aria-label={`Coach me through ${x.name}`}>Coach me</button>}</li>) })}</ul>
       </section>}
 

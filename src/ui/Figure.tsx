@@ -19,7 +19,7 @@ export const likeOf = (id: ExerciseId): CheckId => COACHED[id]?.like('L') ?? 'po
 const flatten = (w: V[], yaw: number, S: number): Frame => ({ t: 0, w: S, h: S, pts: w.slice(0, 33).map(p => ({ x: S / 2 + (p[0] * Math.cos(yaw) - p[2] * Math.sin(yaw)) * S * 0.45, y: S * 0.95 - p[1] * S * 0.45, v: 1 })) })
 
 /** A 3D person who shows what to do. Drag to look from another side. With `detail`, it names the muscles and can show the usual mistake. */
-export function Figure({ id, label, exercise, side = 'L', detail = false, calm = false, still: photo = false, wrong: forced = false, muscles, spin = false, who: asked }: { /** Someone other than the chosen person. */ who?: Person; /** Lights up these muscles in place of the movement's own. */ muscles?: Scene['muscles']; /** Turns all the way round, to show the back too. */ spin?: boolean; /** One picture that does not move, for lists. */ still?: boolean; /** Shows the usual mistake, when something else decides. */ wrong?: boolean; /** Holds still on phones, which need their graphics chip for the body tracker. */ calm?: boolean; id: CheckId; label: string; exercise?: ExerciseId; side?: Side; detail?: boolean }) {
+export function Figure({ id, label, exercise, side = 'L', detail = false, calm = false, still: photo = false, wrong: forced = false, muscles, spin = false, who: asked, turn = 0 }: { /** Seen from another side, in radians. */ turn?: number; /** Someone other than the chosen person. */ who?: Person; /** Lights up these muscles in place of the movement's own. */ muscles?: Scene['muscles']; /** Turns all the way round, to show the back too. */ spin?: boolean; /** One picture that does not move, for lists. */ still?: boolean; /** Shows the usual mistake, when something else decides. */ wrong?: boolean; /** Holds still on phones, which need their graphics chip for the body tracker. */ calm?: boolean; id: CheckId; label: string; exercise?: ExerciseId; side?: Side; detail?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null), turned = useRef(0), grabbed = useRef<number | null>(null)
   const resting = useRef(false), chosen = usePerson(), who = asked ?? chosen
   resting.current = calm && matchMedia('(pointer: coarse)').matches
@@ -29,7 +29,7 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
   const bad = (wrong || forced) && !!mistake, { names, stretch } = sceneFor(id, exercise, side)
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d')!, still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const base = sceneFor(id, exercise, side, bad), scene = lit.current ? { ...base, muscles: lit.current } : base, yaw = scene.yaw * Math.PI / 180, pitch = scene.pitch ?? PITCH, view = ready() ? fit(sceneFor(id, exercise, side), yaw, pitch) : null
+    const base = sceneFor(id, exercise, side, bad), scene = lit.current ? { ...base, muscles: lit.current } : base, yaw = scene.yaw * Math.PI / 180 + turn, pitch = scene.pitch ?? PITCH, whole = sceneFor(id, exercise, side), view = ready() ? fit(photo ? /* A picture is framed around the one moment it shows. */ { ...whole, loop: 0, world: () => whole.world(whole.still) } : whole, yaw, pitch) : null
     let raf = 0, seen = true, last = -1, off = false, shown: Person | undefined, waiting = true
     // Nothing is drawn until the person has arrived. If they cannot, the plain figure takes over.
     const arrived = loadPerson(who).then(ok => { if (off) return false; shown = ok ? who : undefined; waiting = false; last = -1; el.dataset.here = ''; return true })
@@ -48,12 +48,12 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
       const sec = !scene.loop ? 0 : still ? scene.still : (ms / 1000) % scene.loop
       if (view) return render(ctx, lit.current ? { ...scene, muscles: lit.current } : scene, sec, view, yaw + turned.current + (still ? 0 : spin ? ms / 2600 : turned.current ? 0 : Math.sin(ms / 2600) * 0.22), pitch, bad, shown)
       const f = isDemo(exercise) ? flatten(scene.world(sec), yaw, S) : exercise ? simulateExercise(exercise, side, sec || -1, HEALTHY, S, S) : simulate(id, sec || -1, undefined, S, S), dx = id === 'walk' ? S / 2 - (f.pts[23].x + f.pts[24].x) / 2 : 0
-      ctx.clearRect(0, 0, S, S); drawBody(ctx, { ...f, pts: f.pts.map(p => ({ ...p, x: p.x + dx })) }, id, { bone: '#12333a', dot: '#12333a', accent: '#e4541a' })
+      ctx.clearRect(0, 0, S, S); drawBody(ctx, { ...f, pts: f.pts.map(p => ({ ...p, x: p.x + dx })) }, id, { bone: '#f2f7f6', dot: '#f2f7f6', accent: '#e4541a' })
     }
     const watch = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting }); watch.observe(el)
     raf = requestAnimationFrame(paint)
     return () => { off = true; cancelAnimationFrame(raf); watch.disconnect() }
-  }, [id, exercise, side, bad, photo, spin, who])
+  }, [id, exercise, side, bad, photo, spin, who, turn])
   const canvas = <canvas ref={ref} width={480} height={480} className="figure" role="img" aria-label={bad ? `Common mistake: ${mistake!.text}` : label}
     onPointerDown={e => { grabbed.current = e.clientX; e.currentTarget.setPointerCapture(e.pointerId) }}
     onPointerMove={e => { if (grabbed.current === null) return; turned.current += (grabbed.current - e.clientX) * 0.011 || 0; grabbed.current = e.clientX }}

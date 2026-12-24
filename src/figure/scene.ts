@@ -20,7 +20,7 @@ export interface Scene {
   yaw: number
   world: (sec: number) => V[]
   muscles: [Muscle, 'L' | 'R' | 'both'][]
-  /** What the orange shows, in words. */
+  /** What the lit muscles show, in words. */
   names: string
   path: ((w: V[]) => V)[]
   weights: boolean

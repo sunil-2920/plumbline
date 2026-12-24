@@ -9,7 +9,7 @@ const TABS: { id: Tab; name: string; icon: ReactNode }[] = [
 ]
 export const Brand = ({ to }: { to: string }) => <a className="brand" href={to}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="32" height="32" />Everform</a>
 
-/** The app's frame: tabs along the bottom on phones, along the top on laptops. */
+/** The app's frame: tabs along the bottom on phones, down the left side on laptops. */
 export function Shell({ tab, children }: { tab: Tab; children: ReactNode }) {
   return <div className="app">
     <header className="top"><Brand to="#/today" />

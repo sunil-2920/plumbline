@@ -73,7 +73,7 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
         best ??= document.createElement('canvas')
         best.width = Math.round(w / h * 540); best.height = 540
         const b = best.getContext('2d')!
-        b.fillStyle = '#12333a'; b.fillRect(0, 0, best.width, best.height)
+        b.fillStyle = '#0d2329'; b.fillRect(0, 0, best.width, best.height)
         if (!SIM && !drawTracked(b, source.current, best.width, best.height, false)) b.drawImage(el, 0, 0, best.width, best.height)
         b.scale(540 / h, 540 / h); drawBody(b, f, check.id, LIVE_STYLE)
       }

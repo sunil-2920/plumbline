@@ -167,7 +167,7 @@ export function render(ctx: CanvasRenderingContext2D, scene: Scene, sec: number,
   const w = scene.world(sec), bones = boneMatrices(w)
   gl.viewport(0, 0, S, S); gl.clearColor(0, 0, 0, 0); gl.clearStencil(0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT)
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST)
-  gl.uniformMatrix4fv(st.loc('uVP'), false, vp); gl.uniform3fv(st.loc('uL'), L); gl.uniform3fv(st.loc('uEye'), eye); gl.uniform3fv(st.loc('uHot'), wrong ? [0.80, 0.14, 0.12] : [0.95, 0.40, 0.14])
+  gl.uniformMatrix4fv(st.loc('uVP'), false, vp); gl.uniform3fv(st.loc('uL'), L); gl.uniform3fv(st.loc('uEye'), eye); gl.uniform3fv(st.loc('uHot'), wrong ? [0.80, 0.14, 0.12] : [1.0, 0.68, 0.10])
   const real = who && st.people[who], man = !real ? st.plain().body : scene.weights || scene.straps && !/hips/.test(scene.names) ? real.grip : real.body
   if (real) gl.bindTexture(gl.TEXTURE_2D, real.tex)
   const draw = (b: Buffers, m: Float32Array, color: V | null, alpha = 1, flat = false) => {
@@ -193,7 +193,7 @@ export function render(ctx: CanvasRenderingContext2D, scene: Scene, sec: number,
 
   // The dotted path the moving part should follow, with a marker where it is now.
   const to2 = (p: V): [number, number] => { const q = sub(p, eye), d = -dot(q, c.z); return [S / 2 + dot(q, c.x) * f / d * S / 2, S / 2 - dot(q, c.y) * f / d * S / 2] }
-  const [a, b] = scene.effort, color = wrong ? '#b3261e' : '#e4541a'
+  const [a, b] = scene.effort, color = wrong ? '#e2382d' : '#ffc24b'
   for (const joint of scene.path) {
     ctx.fillStyle = color; ctx.globalAlpha = 0.55
     for (let i = 0; i <= 14; i++) { const [x, y] = to2(joint(scene.world(a + (b - a) * i / 14))); ctx.beginPath(); ctx.arc(x, y, S * 0.0045, 0, 7); ctx.fill() }

@@ -2,6 +2,6 @@
   "appId": "io.github.sunil2920.everform",
   "appName": "Everform",
   "webDir": "dist",
-  "backgroundColor": "#12333a",
-  "plugins": { "SystemBars": { "initialViewportFitValueHint": "cover" } }
+  "backgroundColor": "#0d2329",
+  "plugins": { "SystemBars": { "style": "DARK", "initialViewportFitValueHint": "cover" } }
 }

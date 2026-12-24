@@ -12,7 +12,7 @@ import { Figure, likeOf } from './Figure'
 import { GuideStage } from './GuideStage'
 import { SetReview, type DoneSet } from './SetReview'
 import { Shell } from './Shell'
-import { Mast, worked } from './Stage'
+import { Scene3D, worked } from './Stage'
 import { list } from './Today'
 import { Voice } from './voice'
 import { WrongReport } from './WrongReport'
@@ -21,24 +21,24 @@ type Played = DoneSet & { trace: Trace }
 interface Tally { ids: ExerciseId[]; good: number; tried: number; from: number }
 
 /** Today's plan from start to finish: one button, then hands free. The camera coaches what it can and a voice leads the rest. */
-export function Session({ items, log, streak, onSet, onTimed, onHurt, onExit }: { items: Item[]; log: Partial<Record<ExerciseId, Done>>; streak: number; onSet: (id: ExerciseId, side: Side, sum: SetSummary, easy: boolean) => void; onTimed: (id: ExerciseId) => void; onHurt: (id: ExerciseId) => void; onExit: () => void }) {
-  const [steps, setSteps] = useState<Step[] | null>(null), [skip, setSkip] = useState<ExerciseId[]>([]), [finished, setFinished] = useState<Tally | null>(null)
+export function Session({ items, log, streak, alone, onSet, onTimed, onHurt, onExit }: { items: Item[]; log: Partial<Record<ExerciseId, Done>>; streak: number; /** One exercise on its own, not the day's plan. */ alone?: boolean; onSet: (id: ExerciseId, side: Side, sum: SetSummary, easy: boolean) => void; onTimed: (id: ExerciseId) => void; onHurt: (id: ExerciseId) => void; onExit: () => void }) {
+  const [steps, setSteps] = useState<Step[] | null>(() => (alone ? stepsFor(items.map(i => i.id), () => 0) : null)), [skip, setSkip] = useState<ExerciseId[]>([]), [finished, setFinished] = useState<Tally | null>(null)
   const todo = items.filter(i => setsDone(i.id, log[i.id]) < stepsFor([i.id], () => 0).at(-1)!.of), going = todo.filter(i => !skip.includes(i.id)), ids = going.map(i => i.id), gear = gearFor(ids), eyes = ids.filter(isCoached).length
 
-  if (finished) return <Shell tab="today"><main className="page home"><Mast><h1 className="head">{finished.ids.length ? 'Session done' : 'Stopped early'}</h1>
+  if (finished) return <Shell tab="today"><main className="page finish"><Scene3D className="tone t-knee hero">
       <Figure spin id="postureFront" muscles={worked(finished.ids).muscles} label="A 3D person with the muscles you used lit up" />
-      <div className="cap">{finished.ids.length ? <><h2>{streak > 0 ? `${streak} day${streak === 1 ? '' : 's'} in a row` : 'Well done'}</h2><p>You worked your {list(worked(finished.ids).names.slice(0, 4))}.</p></> : <><h2>That’s fine</h2><p>You ended before finishing a set. Your plan is still here when you want it.</p></>}
-        <button className="go" onClick={onExit}>Back to today</button></div></Mast>
+      <div className="herotext"><h1>{!finished.ids.length ? 'Stopped early' : alone ? 'Well done' : 'Session done'}</h1>{finished.ids.length ? <><p>{streak > 0 ? `${streak} day${streak === 1 ? '' : 's'} in a row. ` : ''}You worked your {list(worked(finished.ids).names.slice(0, 4))}.</p></> : <><p>That’s fine. You ended before finishing a set. {alone ? '' : 'Your plan is still here when you want it.'}</p></>}
+        <button className="go" onClick={onExit}>{alone ? 'Done' : 'Back to today'}</button></div></Scene3D>
     {finished.ids.length > 0 && <><dl className="stats"><div><dt>Exercises</dt><dd>{finished.ids.length}</dd></div><div><dt>Minutes</dt><dd>{Math.max(1, Math.round((Date.now() - finished.from) / 60000))}</dd></div>{finished.tried > 0 && <div><dt>Reps in good form</dt><dd>{finished.good}<small>of {finished.tried} tried</small></dd></div>}</dl>
       {SIM && <p className="quiet">Simulated sessions aren’t saved.</p>}</>}</main></Shell>
   if (steps) return <Run steps={steps} onSet={onSet} onTimed={onTimed} onHurt={onHurt} onDone={setFinished} />
 
-  return <Shell tab="today"><main className="page ready"><h1>Get ready</h1><p className="lede">{ids.length ? `${ids.length} exercise${ids.length === 1 ? '' : 's'}, about ${minutes(going)} min. Start once, then just listen.` : todo.length ? 'You’ve switched everything off for today.' : 'Everything is done for today.'}</p>
-    {gear.length > 0 && <section className="tile"><h2>Have these nearby</h2><p>{list(gear).replace(/^a/, 'A')}. Missing something? Switch that exercise off below.</p></section>}
-    <p><button className="go" disabled={!ids.length} onClick={() => setSteps(stepsFor(ids, id => setsDone(id, log[id])))}>{SIM ? 'Start simulation' : 'Start'}</button></p>
-    {eyes > 0 && <p className="quiet">{eyes === ids.length ? 'The camera coaches every one.' : `The first ${eyes === 1 ? 'one uses' : `${eyes} use`} the camera.`} Stand your phone upright at hip height, 2 to 3 metres away.{eyes < ids.length && ' After that, a voice and a timer lead the rest.'}</p>}
-    <ul className="moves">{[...new Set(stepsFor(todo.map(i => i.id), () => 0).map(s => s.id))].map(id => <li key={id}><label><Thumb id={id} /><span><b>{EXERCISES[id].name}</b><small>{doseOf(id)}. {isCoached(id) ? 'Coached on camera' : 'Voice and timer'}</small></span><input type="checkbox" className="switch" checked={!skip.includes(id)} onChange={() => setSkip(skip.includes(id) ? skip.filter(x => x !== id) : [...skip, id])} /></label></li>)}</ul>
-    <button onClick={onExit}>Not now</button></main></Shell>
+  return <Shell tab="today"><main className="page ready"><header className="pagehead"><h1>Get ready</h1></header>
+    <ul className="moves">{[...new Set(stepsFor(todo.map(i => i.id), () => 0).map(s => s.id))].map(id => <li key={id} className={skip.includes(id) ? '' : 'on'}><label><Thumb id={id} /><span><b>{EXERCISES[id].name}</b><small>{doseOf(id)}{isCoached(id) ? '' : ', on a timer'}</small></span><input type="checkbox" className="switch" checked={!skip.includes(id)} onChange={() => setSkip(skip.includes(id) ? skip.filter(x => x !== id) : [...skip, id])} /></label></li>)}</ul>
+    <aside className="side">{gear.length > 0 && <section className="tile"><h2>Missing something?</h2><p>Switch that exercise off. The rest of your session stays the same.</p></section>}
+      {eyes > 0 && <section className="tile"><h2>What to expect</h2><p>Start once, then just listen. {eyes === ids.length ? 'The camera coaches every exercise.' : `The camera coaches the first ${eyes === 1 ? 'one' : eyes}. After that, a voice and a timer lead the rest.`}</p></section>}</aside>
+    <div className="startbar"><p>{ids.length ? `${eyes ? 'Phone or laptop upright, at hip height, 2 to 3 m away. ' : ''}${gear.length ? `You need ${list(gear)}.` : 'No equipment needed.'}` : todo.length ? 'You’ve switched everything off.' : 'Everything is done for today.'}</p>
+      <button className="go" disabled={!ids.length} onClick={() => setSteps(stepsFor(ids, id => setsDone(id, log[id])))}>{SIM ? 'Start simulation' : 'Start'}{ids.length > 0 && `, about ${minutes(going)} min`}</button><button className="link" onClick={onExit}>Not now</button></div></main></Shell>
 }
 
 /** Plays the steps in order, resting between sets, and records each set as it ends. */
