@@ -1,6 +1,7 @@
 import { COACHED, isCoached } from '../coach/coach'
 import { INFO, type CoachId } from '../workout/moves'
 import { ExerciseSteps } from './ExerciseSteps'
+import { CoachPick } from './CoachPick'
 import { Figure, likeOf } from './Figure'
 import { Mast } from './Stage'
 
@@ -8,7 +9,7 @@ export interface PlanState { why: string; done: boolean; ticked: boolean; out: b
 
 export function ExercisePage({ id, plan, onCoach, onBack }: { id: CoachId; /** Only when it belongs to the daily plan. */ plan?: PlanState; onCoach: () => void; onBack: () => void }) {
   const x = INFO[id], live = isCoached(id)
-  return <main className="page exercise"><Mast className="bleed"><button className="round" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+  return <main className="page exercise"><Mast className="bleed"><button className="round" onClick={onBack} aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button><CoachPick />
       <Figure detail id={likeOf(id)} exercise={id} label={`Demonstration: ${x.name}`} /></Mast>
     <div className="sheet"><h1>{x.name}</h1><p className="facts"><span>{x.kind}</span><span>{x.dose}</span>{live && <span>Coached live</span>}</p>
     <div className="dock">{live && <button className="go" onClick={onCoach}>Coach me on camera</button>}

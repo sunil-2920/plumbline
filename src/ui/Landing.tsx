@@ -36,9 +36,9 @@ export function Landing({ returning }: { returning: boolean }) {
 
     <section className="band" id="how"><h2>From one check to a daily habit</h2>
       <ol className="steps">
-        <li><div className="pic"><Figure id="overhead" label="A 3D person reaching overhead" /></div><h3>Check</h3><p>Follow a voice through simple movements: a squat, a reach, a few steps. The app measures your joints and shows what looks stiff or uneven.</p></li>
+        <li><div className="pic"><Figure who="woman" id="overhead" label="A 3D person reaching overhead" /></div><h3>Check</h3><p>Follow a voice through simple movements: a squat, a reach, a few steps. The app measures your joints and shows what looks stiff or uneven.</p></li>
         <li><div className="pic"><Figure id="ankleL" exercise="kneeToWall" label="A 3D person doing knee-to-wall rocks" /></div><h3>Plan</h3><p>You get up to six exercises chosen for what it found, spread over the week with rest days. Two are enough to keep your streak.</p></li>
-        <li><div className="pic"><Figure id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /></div><h3>Train</h3><p>Exercise on camera. The coach counts out loud, corrects you as you move and times your rest, so your hands stay free.</p></li>
+        <li><div className="pic"><Figure who="woman" id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /></div><h3>Train</h3><p>Exercise on camera. The coach counts out loud, corrects you as you move and times your rest, so your hands stay free.</p></li>
       </ol></section>
 
     <section className="band white"><h2>Only good repetitions count</h2><p className="lede">Pick an exercise, switch to the common mistake, and drag the person to see it from any side.</p><Try /></section>
@@ -52,6 +52,6 @@ export function Landing({ returning }: { returning: boolean }) {
     <section className="band white" id="questions"><h2>Questions</h2><div className="faq">{ASK.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
 
     <section className="band last"><h2>Your first check starts with standing still</h2><p className="cta"><a className="btn hot-btn" href={open}>{returning ? 'Go to today’s plan' : 'Check how I move'}</a></p></section>
-    <footer className="foot"><Brand to="#/about" /><p>Movement and fitness guidance, not medical advice. Stop if anything hurts. <a href="privacy.html">Privacy</a></p></footer>
+    <footer className="foot"><Brand to="#/about" /><p>Movement and fitness guidance, not medical advice. Stop if anything hurts. <a href="privacy.html">Privacy</a> <a href="people/LICENSE.txt">3D people: Microsoft Rocketbox, MIT licence</a></p></footer>
   </div>
 }

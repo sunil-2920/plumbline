@@ -1,3 +1,4 @@
+import { CoachPick } from './CoachPick'
 import { dayOf, doneOn, formChange, markOf, shift, streak, type Days, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
 import { INFO, type CoachId } from '../workout/moves'
@@ -32,6 +33,7 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
       <section className="tile"><h2>Your body</h2>{rows.length > 0 ? <>{moved.length > 0 && <table><thead><tr><th>Measure</th><th>First to latest</th><th>Change</th></tr></thead><tbody>{moved.map(({ t, a, b }) => <tr key={t.key}><td>{t.name}</td><td>{a}{t.unit} to {b}{t.unit}</td><td>{b > a ? '+' : '−'}{Math.abs(b - a)}, {(b - a) * t.better > 0 ? 'better' : 'worse'}</td></tr>)}</tbody></table>}
         <p className="quiet">{moved.length < rows.length && `${plural(rows.length - moved.length, 'other measure')} stayed about the same. `}From {plural(past.length, 'check')} since {new Date(past[0].date).toLocaleDateString()}. Changes under 5 are within normal camera error.</p></>
         : <><p>{past.length ? `You’ve done one check, on ${new Date(past[0].date).toLocaleDateString()}. Repeat it after two weeks to see what changed.` : 'Your first check sets the starting point. Repeat it after two weeks to see what changed.'}</p><p><a className="btn" href="#/check">{past.length ? 'Repeat the check' : 'Do a body check'}</a></p></>}</section></div>
+    <div className="picker"><h2>Who shows the exercises</h2><CoachPick /></div>
     <p className="quiet">All of this stays on this device. {NATIVE ? 'Deleting the app removes it.' : 'Clearing browser data removes it.'}
       {(programmes.length > 0 || Object.keys(days).length > 0) && <> <button className="link" onClick={() => { if (confirm('Delete your daily plan, streak and exercise history from this device?')) onForgetPlan() }}>Delete plan and history</button></>}
       {past.length > 0 && <> <button className="link" onClick={() => { if (confirm('Delete all saved check results from this device?')) onForgetChecks() }}>Delete check results</button></>} <a href="#/about">About Everform</a></p>

@@ -182,3 +182,8 @@ a { color:inherit } a:hover { color:var(--accent-ink) } :root { --accent-ink:#b9
 .more > summary,.plan summary,.past summary { list-style:none } .more > summary::-webkit-details-marker,.plan summary::-webkit-details-marker,.past summary::-webkit-details-marker { display:none } .more > summary::after,.plan summary::after,.past summary::after { content:""; display:inline-block; width:8px; height:8px; margin-left:.6rem; border:solid currentColor; border-width:0 2px 2px 0; transform:translateY(-4px) rotate(45deg) } .more[open] > summary::after,.plan details[open] summary::after,.past[open] summary::after { transform:rotate(-135deg) }
 .more { width:100% } .more > :not(summary) { margin-left:0; margin-right:0 } .more table { width:100%!important }
 @media (max-width:900px) { .split:has(.solo) { gap:0 } .fold.solo { border-bottom:0; margin-bottom:.4rem } }
+.figure { opacity:0; transition:opacity .25s } .figure[data-here] { opacity:1 } @media (prefers-reduced-motion:reduce) { .figure { transition:none } }
+.seg.pick { width:max-content; margin:0 } .seg.pick button { padding:.35rem 1rem; min-width:76px } .bleed { position:relative } .bleed > .pick { position:absolute; z-index:2; top:max(.7rem,env(safe-area-inset-top)); right:1rem }
+.picker { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.6rem 1.5rem; margin:1.6rem 0 1rem } .page .picker h2 { margin:0; font-size:1.25rem }
+.page.exercise .bleed .demo { padding-top:52px }
+@media (max-width:699px) { .page.exercise .bleed .demo .figure { width:min(100%,38dvh) } }

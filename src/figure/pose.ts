@@ -16,6 +16,7 @@ const mirror = (v: V, s: number): V => [v[0] * s, v[1], v[2]]
 /** One 4x4 matrix per bone, column by column, for a body given as 33 points. Hand-made poses may add a bend in the back and hand directions. */
 export function boneMatrices(w: V[]): Float32Array {
   const out = new Float32Array(15 * 16), P = (n: string, s: 'L' | 'R') => w[LM[`${n}${s}` as keyof typeof LM]], mid = (a: V, b: V) => mul(add(a, b), 0.5)
+  const about = (n: V, a: number): M3 => { const c = Math.cos(a), s = Math.sin(a), k = 1 - c; return [[c + n[0] * n[0] * k, n[0] * n[1] * k - n[2] * s, n[0] * n[2] * k + n[1] * s], [n[1] * n[0] * k + n[2] * s, c + n[1] * n[1] * k, n[1] * n[2] * k - n[0] * s], [n[2] * n[0] * k - n[1] * s, n[2] * n[1] * k + n[0] * s, c + n[2] * n[2] * k]] }
   const put = (i: number, r: M3, from: V, to: V) => { const t = sub(to, apply(r, from)); for (let c = 0; c < 3; c++) for (let q = 0; q < 3; q++) out[i * 16 + c * 4 + q] = r[q][c]; out.set([...t, 1], i * 16 + 12) }
   const hip = mid(P('hip', 'L'), P('hip', 'R')), sh = mid(P('shoulder', 'L'), P('shoulder', 'R')), ear = mid(P('ear', 'L'), P('ear', 'R')), low = norm(sub(w[SPINE] ?? sh, hip)), up = norm(sub(sh, w[SPINE] ?? hip))
   // Bending forward happens at the hips, bending sideways happens in the spine.
@@ -39,6 +40,9 @@ export function boneMatrices(w: V[]): Float32Array {
     if (tip || flat) {
       const h: V = tip ? norm(sub(tip, wr)) : [0, 0, 1], t: V = tip ? norm(mul(cross(sub(w[PALM + k], wr), h), j)) : [-j, 0, 0], h0 = mirror(ARM, j), t0: V = [0, 0, 1]
       const rest = columns(h0, t0, cross(h0, t0)), from: M3 = [0, 1, 2].map(c => [rest[0][c], rest[1][c], rest[2][c]] as V) as M3
+      // A forearm turns along with its hand, half as far.
+      const was = apply(fore, t0), flatOn = (v: V) => norm(sub(v, mul(along, dot(v, along)))), p = flatOn(was), q = flatOn(t), a = Math.atan2(dot(along, cross(p, q)), dot(p, q)), half = a * 0.5 * Math.min(1, (Math.PI - Math.abs(a)) / 0.7)
+      bone(5 + k, times(about(along, half), fore), R('elbow'), R('wrist'), P('elbow', s), wr)
       put(7 + k, times(columns(h, t, cross(h, t)), from), R('wrist'), tip ? wr : add(wr, [0, -0.008, -0.01]))
     }
     else put(7 + k, fore, R('wrist'), wr)

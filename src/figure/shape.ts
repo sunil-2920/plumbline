@@ -94,8 +94,8 @@ export function weights(p: V): number[] {
 
 export type Muscle = 'quads' | 'hams' | 'glutes' | 'calves' | 'chest' | 'delts' | 'triceps' | 'biceps' | 'abs' | 'back' | 'sides' | 'neck' | 'hipFront'
 /** 0..1: how much a resting point belongs to a muscle. */
-export function muscle(m: Muscle, p: V, n: V): number {
-  const x = Math.abs(p[0]), q: V = [x, p[1], p[2]], v = dot(sub(q, HIP), LEG), u = armFrame(q)[0], isArm = step(0.17, 0.2, x) * step(0.0, 0.03, u), limbs = 1 - isArm
+export function muscle(m: Muscle, p: V, n: V, /** How much of this point is arm, when that is known. */ arms?: number): number {
+  const x = Math.abs(p[0]), q: V = [x, p[1], p[2]], v = dot(sub(q, HIP), LEG), u = armFrame(q)[0], isArm = arms ?? step(0.17, 0.2, x) * step(0.0, 0.03, u), limbs = 1 - isArm
   const band = (a: number, b: number, y: number, e = 0.03) => step(a - e, a + e, y) * (1 - step(b - e, b + e, y)), front = step(-0.1, 0.45, n[2]), rear = step(-0.1, 0.45, -n[2])
   switch (m) {
     case 'quads': return limbs * band(0.09, 0.37, v) * front
@@ -109,7 +109,7 @@ export function muscle(m: Muscle, p: V, n: V): number {
     case 'abs': return limbs * band(1.0, 1.2, p[1]) * step(0.35, 0.8, n[2])
     case 'back': return band(1.18, 1.39, p[1]) * step(0.2, 0.7, -n[2]) * (1 - step(0.15, 0.19, x))
     case 'sides': return limbs * band(1.0, 1.28, p[1]) * step(0.45, 0.85, Math.abs(n[0]))
-    case 'neck': return band(1.44, 1.54, p[1], 0.02) * step(0.2, 0.6, Math.abs(n[0])) * (1 - step(0.09, 0.13, x))
+    case 'neck': return band(1.44, arms === undefined ? 1.54 : 1.57, p[1], 0.02) * step(0.2, 0.6, Math.abs(n[0])) * (1 - step(0.09, 0.13, x)) * step(-0.1, -0.08, p[2])
     case 'hipFront': return limbs * band(0.8, 0.97, p[1]) * step(0.2, 0.7, n[2]) * step(0.02, 0.05, x)
   }
 }

@@ -18,7 +18,7 @@ const neg = (a: V) => mul(a, -1), mix = (a: V, b: V, u: number) => add(a, mul(su
 /** Up, tipped forward by `deg`. */
 const tip = (deg: number): V => [0, Math.cos(deg * D), Math.sin(deg * D)]
 /** Two bones of fixed length that reach for a point. Returns the middle joint and where the end really gets to. */
-function reach(a: V, b: V, l1: number, l2: number, hint: V): [V, V] {
+export function reach(a: V, b: V, l1: number, l2: number, hint: V): [V, V] {
   const full = sub(b, a), n = norm(full), d = Math.min(Math.hypot(...full), (l1 + l2) * 0.998), x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), side = norm(sub(hint, mul(n, dot(hint, n))))
   return [add(a, add(mul(n, x), mul(side, Math.sqrt(Math.max(0, l1 * l1 - x * x))))), add(a, mul(n, d))]
 }

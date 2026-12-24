@@ -3,8 +3,8 @@ import { simulateExercise } from '../coach/sim'
 import { isFloor, isFrontView, LM, type Side } from '../pose/types'
 import { HEALTHY, simulate, type Body } from '../sim/body'
 import type { CoachId } from '../workout/moves'
-import { demoScene, isDemo } from './demos'
-import { add, mul, type Muscle, type V } from './shape'
+import { demoScene, isDemo, PALM, reach, TIP } from './demos'
+import { add, cross, mul, norm, sub, type Muscle, type V } from './shape'
 
 export interface Box { at: V; size: V; soft?: boolean }
 /** A band or towel pulled straight between two points. */
@@ -82,6 +82,16 @@ export function sceneFor(id: PoseId, exercise?: CoachId, side: Side = 'L', wrong
   const at = (sec: number): V[] => {
     // The camera only needs the trunk to tip. The demonstration also shows the hips travelling back.
     const w = (hinge ? simulate('rdl', sec, body, 480, 480) : exercise ? simulateExercise(exercise, side, sec, body, 480, 480) : simulate(id, sec, body, 480, 480)).world
+    if (id === 'press' || id === 'curl' || id === 'rdl' && !hinge) (['L', 'R'] as const).forEach((s, k) => {
+      // Handles lie across the body: palms face up in a curl, forward in a press and back in a deadlift.
+      const j = k ? -1 : 1, S = w[LM[`shoulder${s}`]], at = w[LM[`wrist${s}`]]
+      const arm = (to: V, hint: V) => { const [e, a] = reach(S, to, 0.28, 0.25, hint); w[LM[`elbow${s}`]] = e; w[LM[`wrist${s}`]] = a }
+      // The camera never sees these two details: forearms stay upright in a press, and the weights hang in front of the legs in a deadlift.
+      if (id === 'press') arm([j * (0.2 + 0.13 * Math.min(1, Math.max(0, 1 - (at[1] - S[1]) / 0.45))), at[1], at[2] + 0.03], [0.5 * j, -1, 0.35])
+      if (id === 'rdl') { const h = w[LM[`hip${s}`]], kn = w[LM[`knee${s}`]], u = Math.min(1, Math.max(0, (h[1] - at[1]) / (h[1] - kn[1]))); arm([j * 0.17, at[1], Math.max(at[2], h[2] + (kn[2] - h[2]) * u + 0.13)], [0.6 * j, 0, -1]) }
+      const wr = w[LM[`wrist${s}`]], d = norm(sub(wr, w[LM[`elbow${s}`]]))
+      w[TIP + k] = add(wr, d); w[PALM + k] = add(wr, mul(norm(cross(d, [1, 0, 0])), id === 'curl' ? 1 : -1))
+    })
     return exercise === 'stepDown' ? onStep(w, side) : w
   }
   // Movements that end somewhere other than they began ease back instead of jumping.
