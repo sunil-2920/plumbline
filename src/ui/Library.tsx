@@ -14,6 +14,6 @@ export function Library() {
   return <main className="page"><h1>Train</h1><TrainTabs on="exercises" />
     <div className="presets" role="group" aria-label="Body area"><button aria-pressed={!area} onClick={() => setArea(null)}>All</button>{AREAS.map(([a, n]) => <button key={a} aria-pressed={area === a} onClick={() => setArea(a)}>{n}</button>)}</div>
     {live.length > 0 && <><h2>Coached on camera</h2><p>The app counts, watches your form and tells you what to fix.</p><ul className="exlist cols">{live.map(id => <ExerciseRow key={id} id={id} note={`${INFO[id].kind}. ${INFO[id].dose}`} />)}</ul></>}
-    {rest.length > 0 && <><h2>With written steps</h2><p>These are done lying down, close to a wall or with small movements the camera can’t judge fairly.</p><ul className="exlist cols">{rest.map(id => <ExerciseRow key={id} id={id} note={INFO[id].dose} />)}</ul></>}
+    {rest.length > 0 && <><h2>On your own</h2><p>Follow the 3D person and the steps. The camera can’t judge these fairly, because you lie down, stand close to something or move very little.</p><ul className="exlist cols">{rest.map(id => <ExerciseRow key={id} id={id} note={INFO[id].dose} />)}</ul></>}
   </main>
 }

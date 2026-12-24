@@ -102,7 +102,7 @@ export function muscle(m: Muscle, p: V, n: V): number {
     case 'hams': return limbs * band(0.13, 0.37, v) * rear
     case 'glutes': return limbs * band(0.83, 0.98, p[1]) * step(0.0, 0.5, -n[2])
     case 'calves': return limbs * band(0.45, 0.66, v) * rear
-    case 'chest': return band(1.25, 1.36, p[1], 0.02) * step(0.1, 0.6, n[2]) * (1 - step(0.15, 0.18, x))
+    case 'chest': return step(0.1, 0.6, n[2]) * (1 - step(0.6, 1.15, Math.hypot((x - 0.08) / 0.095, (p[1] - 1.315) / 0.075)))
     case 'delts': return step(0.13, 0.17, x) * band(-0.03, 0.1, u)
     case 'triceps': return isArm * band(0.1, 0.24, u) * rear
     case 'biceps': return isArm * band(0.09, 0.23, u) * front

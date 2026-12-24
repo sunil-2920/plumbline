@@ -120,3 +120,4 @@ a { color:inherit } a:hover { color:var(--accent-ink) } :root { --accent-ink:#b9
 }
 @media print { .top { display:none } }
 .wrong { background:rgb(255 255 255/.07); border-radius:10px; padding:1rem 1.2rem } .wrong .row { margin-top:.7rem; column-gap:.6rem } .wrong [aria-pressed=true] { background:#fff; color:var(--ink) } .wrong label { border:0; padding:.9rem 0 .3rem } .wrong textarea { width:100%; font:inherit; color:var(--ink); background:#fff; border:0; border-radius:8px; padding:.6rem .8rem } .wrong summary { padding:.4rem 0 } .wrong details > pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; user-select:all } .overlay button.link { text-decoration:underline }
+.bar2:empty { display:none }

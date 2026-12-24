@@ -47,6 +47,7 @@ Known gaps: from the side the app cannot tell which leg is in front, and a shrug
 
 ## The 3D person
 `src/figure/` draws the demonstrations with plain WebGL and no extra library. `shape.ts` models the body once from simple solids, `pose.ts` bends it using the 3D points from `src/sim/body.ts`, `scene.ts` holds each exercise's angle, props, muscles and usual mistake, and `render.ts` draws it. All figures share one WebGL picture. Browsers without WebGL get the stick figure.
+Exercises the camera coaches are drawn from the same simulated body that tests the coach. The other 19 are posed by hand in `demos.ts`: say where the hips, hands and feet go, and the elbows and knees follow. Tests check that bones keep their length, nothing sinks through the floor and no movement jumps. The poses still need a physiotherapist's review.
 
 ## Phones
 The tracker works on a 640-pixel upright copy of each camera picture. When a device needs over 45 ms a picture, the screen shows that same picture, so the lines stay on the body. The panel shows the speed and offers mode B, which runs the tracker on the main processor instead of the graphics chip.

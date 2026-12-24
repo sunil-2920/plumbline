@@ -1,7 +1,7 @@
 import { boneMatrices } from './pose'
 import { LM } from '../pose/types'
 import { add, buildBody, cross, dot, mul, muscle, norm, sub, type V } from './shape'
-import type { Box, Scene } from './scene'
+import type { Box, Scene, Strap } from './scene'
 
 const VS = `precision highp float;
 attribute vec3 aP, aN; attribute float aS, aM; attribute vec4 aB, aW;
@@ -52,6 +52,9 @@ type M4 = Float32Array
 const ID = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
 const place = (at: V, s: V): M4 => new Float32Array([s[0], 0, 0, 0, 0, s[1], 0, 0, 0, 0, s[2], 0, ...at, 1])
 
+/** A box laid along a strap, with its wide side as near upright as it can be. */
+const strip = ({ a, b, wide }: Strap): M4 => { const d = sub(b, a), n = norm(d), z = norm(cross(n, Math.abs(n[1]) > 0.8 ? [1, 0, 0] : [0, 1, 0])), y = cross(z, n); return new Float32Array([...d, 0, ...mul(y, wide), 0, ...mul(z, 0.012), 0, ...mul(add(a, b), 0.5), 1]) }
+
 interface Buffers { list: [string, WebGLBuffer, number][]; index: WebGLBuffer; count: number }
 interface GLState { gl: WebGLRenderingContext; canvas: HTMLCanvasElement; loc: (n: string) => WebGLUniformLocation | null; attr: (n: string) => number; body: Buffers; pos: Float32Array; nor: Float32Array; box: Buffers; rod: Buffers; masks: Map<string, WebGLBuffer>; none: WebGLBuffer; lost: boolean }
 let shared: GLState | null | undefined
@@ -99,9 +102,9 @@ const axes = (yaw: number, pitch: number) => { const z = looking(yaw, pitch), x 
 /** A camera distance that keeps the whole movement in the picture, from any angle the figure sways through. */
 export function fit(scene: Scene, yaw: number, pitch: number): View {
   const pts: V[] = [], lo: V = [9, 9, 9], hi: V = [-9, -9, -9]
-  for (let i = 0; i < 16; i++) for (const [k, p] of scene.world((scene.loop || 1) * i / 16).entries()) if (k === 0 || k > 6) for (const y of k < 11 ? [0.15, -0.05] : [0]) pts.push([p[0], p[1] + y, p[2]])
+  for (let i = 0; i < 16; i++) for (const [k, p] of scene.world((scene.loop || 1) * i / 16).entries()) if ((k === 0 || k > 6) && k < (scene.upper ? 25 : 33)) for (const y of k < 11 ? [0.15, -0.05] : [0]) pts.push([p[0], p[1] + y, p[2]])
   for (let i = 0; i < 16; i++) { const w = scene.world((scene.loop || 1) * i / 16); for (const s of ['L', 'R'] as const) { const a = w[LM[`wrist${s}`]]; pts.push(add(a, mul(norm(sub(a, w[LM[`elbow${s}`]])), 0.16))) } }
-  for (const b of scene.props(scene.world(scene.still))) if (!b.soft) for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) pts.push([b.at[0] + x * b.size[0], 0, b.at[2] + z * b.size[2]])
+  if (!scene.upper) for (const b of scene.props(scene.world(scene.still))) if (!b.soft) for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) pts.push([b.at[0] + x * b.size[0], 0, b.at[2] + z * b.size[2]])
   for (const p of pts) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p[a]); hi[a] = Math.max(hi[a], p[a]) }
   const center = mul(add(lo, hi), 0.5); let dist = 0
   for (const d of [-0.3, 0, 0.3]) { const c = axes(yaw + d, pitch); for (const p of pts) { const q = sub(p, center); dist = Math.max(dist, (Math.max(Math.abs(dot(q, c.x)), Math.abs(dot(q, c.y))) + 0.06) / FOV + dot(q, c.z)) } }
@@ -137,6 +140,7 @@ export function render(ctx: CanvasRenderingContext2D, scene: Scene, sec: number,
   for (const b of boxes) if (b.soft) { gl.depthMask(false); draw(st.box, one(place(b.at, b.size)), [0.86, 0.92, 0.94], 0.38); gl.depthMask(true) }
   for (const b of boxes) if (!b.soft) draw(st.box, one(place(b.at, b.size)), [0.74, 0.79, 0.8])
   for (const b of bells) draw(st.rod, one(place(b, [1, 1, 1])), [0.2, 0.25, 0.28])
+  for (const s of scene.straps?.(w) ?? []) draw(st.box, one(strip(s)), s.color)
   draw(st.body, bones, null)
   ctx.clearRect(0, 0, S, S); ctx.drawImage(canvas, 0, 0)
 

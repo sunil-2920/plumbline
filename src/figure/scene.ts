@@ -3,9 +3,12 @@ import { simulateExercise } from '../coach/sim'
 import { isFloor, isFrontView, LM, type Side } from '../pose/types'
 import { HEALTHY, simulate, type Body } from '../sim/body'
 import type { CoachId } from '../workout/moves'
+import { demoScene, isDemo } from './demos'
 import { add, mul, type Muscle, type V } from './shape'
 
 export interface Box { at: V; size: V; soft?: boolean }
+/** A band or towel pulled straight between two points. */
+export interface Strap { a: V; b: V; wide: number; color: V }
 export interface Scene {
   /** Seconds in one loop, or 0 to stand still. */
   loop: number
@@ -22,6 +25,13 @@ export interface Scene {
   path: ((w: V[]) => V)[]
   weights: boolean
   props: (w: V[]) => Box[]
+  straps?: (w: V[]) => Strap[]
+  /** Camera height, as an angle. */
+  pitch?: number
+  /** Frames only the upper body. */
+  upper?: boolean
+  /** Something to feel stretch, rather than work. */
+  stretch?: boolean
 }
 const J = (n: keyof typeof LM) => (w: V[]) => w[LM[n]]
 const hips = (w: V[]): V => mul(add(w[LM.hipL], w[LM.hipR]), 0.5)
@@ -64,6 +74,7 @@ function onStep(w: V[], s: Side): V[] {
 }
 
 export function sceneFor(id: PoseId, exercise?: CoachId, side: Side = 'L', wrong = false): Scene {
+  if (isDemo(exercise)) return demoScene(exercise)
   const body = { ...HEALTHY, ...(wrong && exercise ? MISTAKE[exercise]?.body : {}) }, own: Side = exercise ? side : id.endsWith('R') ? 'R' : 'L', sign = own === 'L' ? 1 : -1
   const hinge = exercise === 'hinge', rep = hinge || /^(squat|pushup|press|curl|rdl)/.test(id) || id.startsWith('lunge'), single = id.startsWith('slSquat')
   const there = !!exercise && !hinge && /^(ankle|armsOut|fold)/.test(id)

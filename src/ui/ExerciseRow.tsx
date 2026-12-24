@@ -1,10 +1,9 @@
-import { COACHED } from '../coach/coach'
 import { INFO, type CoachId } from '../workout/moves'
-import { Figure } from './Figure'
+import { Figure, likeOf } from './Figure'
 
 export const doseOf = (id: CoachId) => INFO[id].dose.replace(/, (daily|3 days a week)$/, '')
-/** A still of the 3D person, or the kind of exercise where there is no demonstration. */
-export const Thumb = ({ id }: { id: CoachId }) => <span className="thumb" aria-hidden="true">{COACHED[id] ? <Figure still id={COACHED[id]!.like('L')} exercise={id} label="" /> : <span>{INFO[id].kind}</span>}</span>
+/** A still of the 3D person. */
+export const Thumb = ({ id }: { id: CoachId }) => <span className="thumb" aria-hidden="true"><Figure still id={likeOf(id)} exercise={id} label="" /></span>
 
 /** One exercise in a list. The whole row opens its page. */
 export function ExerciseRow({ id, note, done }: { id: CoachId; note?: string; done?: boolean }) {

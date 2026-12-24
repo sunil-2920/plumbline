@@ -1,14 +1,21 @@
 import { useEffect, useRef, useState } from 'react'
 import type { PoseId as CheckId } from '../analysis/checks'
+import { isDemo } from '../figure/demos'
 import { fit, ready, render } from '../figure/render'
 import { MISTAKE, sceneFor } from '../figure/scene'
 import { drawBody } from '../pose/draw'
-import type { Side } from '../pose/types'
+import type { Frame, Side } from '../pose/types'
+import { COACHED } from '../coach/coach'
+import type { V } from '../figure/shape'
 import { HEALTHY, simulate } from '../sim/body'
 import { simulateExercise } from '../coach/sim'
 import type { CoachId as ExerciseId } from '../workout/moves'
 
 const PITCH = 0.16
+/** What the 3D person is based on when the camera coach does not know the exercise. */
+export const likeOf = (id: ExerciseId): CheckId => COACHED[id]?.like('L') ?? 'postureFront'
+/** A plain side view of 3D points, for browsers without 3D drawing. */
+const flatten = (w: V[], yaw: number, S: number): Frame => ({ t: 0, w: S, h: S, pts: w.slice(0, 33).map(p => ({ x: S / 2 + (p[0] * Math.cos(yaw) - p[2] * Math.sin(yaw)) * S * 0.45, y: S * 0.95 - p[1] * S * 0.45, v: 1 })) })
 
 /** A 3D person who shows what to do. Drag to look from another side. With `detail`, it names the muscles and can show the usual mistake. */
 export function Figure({ id, label, exercise, side = 'L', detail = false, calm = false, still: photo = false, wrong: forced = false }: { /** One picture that does not move, for lists. */ still?: boolean; /** Shows the usual mistake, when something else decides. */ wrong?: boolean; /** Holds still on phones, which need their graphics chip for the body tracker. */ calm?: boolean; id: CheckId; label: string; exercise?: ExerciseId; side?: Side; detail?: boolean }) {
@@ -17,13 +24,13 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
   resting.current = calm && matchMedia('(pointer: coarse)').matches
   const [wrong, setWrong] = useState(false), mistake = exercise && MISTAKE[exercise]
   useEffect(() => { setWrong(false); turned.current = 0 }, [id, exercise, side])
-  const bad = (wrong || forced) && !!mistake, names = sceneFor(id, exercise, side).names
+  const bad = (wrong || forced) && !!mistake, { names, stretch } = sceneFor(id, exercise, side)
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d')!, still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const scene = sceneFor(id, exercise, side, bad), yaw = scene.yaw * Math.PI / 180, view = ready() ? fit(sceneFor(id, exercise, side), yaw, PITCH) : null
+    const scene = sceneFor(id, exercise, side, bad), yaw = scene.yaw * Math.PI / 180, pitch = scene.pitch ?? PITCH, view = ready() ? fit(sceneFor(id, exercise, side), yaw, pitch) : null
     let raf = 0, seen = true, last = -1
     if (photo && view) {
-      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)); if (S) { el.width = el.height = S; render(ctx, scene, scene.still, view, yaw, PITCH, bad) } }
+      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)); if (S) { el.width = el.height = S; render(ctx, scene, scene.still, view, yaw, pitch, bad) } }
       const size = new ResizeObserver(shoot); size.observe(el)
       return () => size.disconnect()
     }
@@ -35,8 +42,8 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
       const S = Math.min(900, Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)))
       if (el.width !== S) el.width = el.height = S
       const sec = !scene.loop ? 0 : still ? scene.still : (ms / 1000) % scene.loop
-      if (view) return render(ctx, scene, sec, view, yaw + turned.current + (still || turned.current ? 0 : Math.sin(ms / 2600) * 0.22), PITCH, bad)
-      const f = exercise ? simulateExercise(exercise, side, sec || -1, HEALTHY, S, S) : simulate(id, sec || -1, undefined, S, S), dx = id === 'walk' ? S / 2 - (f.pts[23].x + f.pts[24].x) / 2 : 0
+      if (view) return render(ctx, scene, sec, view, yaw + turned.current + (still || turned.current ? 0 : Math.sin(ms / 2600) * 0.22), pitch, bad)
+      const f = isDemo(exercise) ? flatten(scene.world(sec), yaw, S) : exercise ? simulateExercise(exercise, side, sec || -1, HEALTHY, S, S) : simulate(id, sec || -1, undefined, S, S), dx = id === 'walk' ? S / 2 - (f.pts[23].x + f.pts[24].x) / 2 : 0
       ctx.clearRect(0, 0, S, S); drawBody(ctx, { ...f, pts: f.pts.map(p => ({ ...p, x: p.x + dx })) }, id, { bone: '#12333a', dot: '#12333a', accent: '#e4541a' })
     }
     const watch = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting }); watch.observe(el)
@@ -50,5 +57,5 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
   if (!detail) return canvas
   return <div className="demo">{canvas}
     {mistake && <div className="seg" role="group" aria-label="What to show"><button aria-pressed={!bad} onClick={() => setWrong(false)}>Good form</button><button aria-pressed={bad} onClick={() => setWrong(true)}>Common mistake</button></div>}
-    <p className="quiet">{bad ? mistake!.text : names && <><span className="hot" aria-hidden="true" /> {/Stretch|kneeToWall/.test(exercise ?? '') ? 'Stretching' : 'Working'}: {names}. </>}{!bad && 'Drag to turn.'}</p></div>
+    <p className="quiet">{bad ? mistake!.text : names && <><span className="hot" aria-hidden="true" /> {stretch || /Stretch|kneeToWall/.test(exercise ?? '') ? 'Stretching' : 'Working'}: {names}. </>}{!bad && 'Drag to turn.'}</p></div>
 }
