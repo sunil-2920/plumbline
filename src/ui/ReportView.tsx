@@ -14,7 +14,7 @@ export function ReportView({ results, before, onRedo, onHome, onCoach, onDaily, 
   const rows = TRACKED.filter(t => r.numbers[t.key] !== undefined)
   const n = r.findings.length
   return (
-    <main className="report">
+    <main className="page report">
       <header>
         <h1>{n ? `${n} thing${n > 1 ? 's' : ''} to work on` : r.fine.length ? 'Nothing stood out' : 'Not enough to go on'}</h1>
         <p>{n ? 'Strongest first. These are movement patterns, not a diagnosis.' : r.fine.length ? 'The checks that worked were all within the expected range.' : 'No check gave a clear reading. Try again with more light and your whole body in view.'}</p>

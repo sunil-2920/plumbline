@@ -15,6 +15,10 @@ A guided movement check that runs in the browser on a laptop or phone. MediaPipe
 | `src/analysis/runner.ts` | Positioning, countdown, and rejecting bad tracking |
 | `src/pose/` | Tracker, smoothing, drawing. Swap the tracker by writing another `PoseSource` |
 
+## How the app is organised
+`src/ui/App.tsx` maps addresses (`#/today`, `#/check`, `#/train`, `#/exercises`, `#/progress`, `#/exercise/ID`) to pages, so back and refresh work. `Shell.tsx` is the four-tab frame, and `Landing.tsx` is the front page (`#/about`), shown first to new visitors.
+The safety questions come right before the first movement after each page load. Exercises already in the daily plan skip them.
+
 ## Known limits
 Not clinically validated. Cut-offs are provisional. Tested against drawn figures, not yet against real people measured by a physiotherapist.
 Shoulder rotation is the least proven check: the tracker could not place the test figure's arm when it pointed at the camera. Neck side bend read about 30% low, and arms-out about 15 degrees low.
