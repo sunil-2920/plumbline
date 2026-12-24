@@ -7,21 +7,22 @@ import { simulateExercise } from '../coach/sim'
 import { drawBody, LIVE_STYLE } from '../pose/draw'
 import { FrameSmoother } from '../pose/oneEuro'
 import type { Frame, Side } from '../pose/types'
-import { SetReview, type DoneSet } from './SetReview'
+import { PauseMenu } from './PauseMenu'
+import { SetReview, tipsOf, wentWell, type DoneSet } from './SetReview'
 import { drawTracked, SIM, useCamera } from './camera'
 import { Figure } from './Figure'
 import { Tracker } from './Tracker'
 import { Voice } from './voice'
 import { WrongReport } from './WrongReport'
 
-export interface StageSet { id: CoachId; side: Side; target?: number; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
+export interface StageSet { id: CoachId; side: Side; target?: number; /** They entered a weight. */ loaded?: boolean; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
 
 /**
  * Plays one set on camera: counts, corrects out loud, then calls onEnd. Whatever is passed as `overlay` covers the picture
  * between sets. The camera stays on throughout. Change `turn` to start the next set.
  */
 export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExit }: { set: StageSet; turn: number; step: string; overlay?: ReactNode; voice: { current: Voice }; hurt: (back: () => void) => ReactNode; onEnd: (s: SetSummary, trace: Trace) => void; onExit: () => void }) {
-  const { id, side, target, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
+  const { id, side, target, loaded, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
   const canvas = useRef<HTMLCanvasElement>(null), stopEarly = useRef<() => void>(() => {}), ended = useRef(onEnd)
   ended.current = onEnd
   const { mode, switchMode, video, source, user, setUser, ready, error, retry, fail } = useCamera()
@@ -29,16 +30,18 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
   const [paused, setPaused] = useState<false | 'pause' | 'hurt'>(false)
   const [sound, setSound] = useState(voice.current.on)
   const [status, setStatus] = useState<Status | null>(null)
+  const [tally, setTally] = useState<{ done: number; missed: number; target: number } | null>(null)
   const like = spec.like(side), text = useMemo(() => makeCoach(id, side).check, [id, side])
 
   useEffect(() => { const v = voice.current; return () => v.stop() }, [voice])
 
   useEffect(() => {
     if (!ready || paused || review) return
-    const coach = makeCoach(id, side, target), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current, trace = tracer()
+    const coach = makeCoach(id, side, target, loaded), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current, trace = tracer()
     const cv = canvas.current!, ctx = cv.getContext('2d')!
     let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, wide: boolean | null = null, failed = 0, corrected = -Infinity
     const t0 = performance.now()
+    setTally(null)
     v.say(say ?? coach.check.say)
     const end = () => {
       cancelAnimationFrame(raf)
@@ -82,69 +85,76 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
         if (!count || t - corrected > 2200) v.say(s.say)
       }
       if (s.phase === 'done') doneAt = t
+      const { done, missed, target: goal } = coach.summary()
+      setTally(o => (o?.done === done && o.missed === missed && o.target === goal ? o : { done, missed, target: goal }))
       if (!prev || s.phase !== prev.phase || s.message !== prev.message || s.count !== prev.count || s.bad !== prev.bad || Math.abs(s.fraction - prev.fraction) > 0.01) setStatus(s)
       prev = s
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [ready, paused, review, id, side, target, intro, say, turn, attempt, user, like, video, source, fail, voice, mode])
+  }, [ready, paused, review, id, side, target, loaded, intro, say, turn, attempt, user, like, video, source, fail, voice, mode])
 
   const pause = (why: 'pause' | 'hurt') => { voice.current.stop(); setPaused(why) }
+  const again = () => { setStatus(null); setTally(null); setAttempt(n => n + 1); setPaused(false) }
+  const moving = status?.phase === 'record' || status?.phase === 'done', u = spec.mode === 'hold' ? ' s' : ''
+  // The picture already shows the count, and the panel the instruction, so only news is written across the picture.
+  const news = status && status.message !== text.setup && !/^(\d+ of \d+|Hold, .*)$/.test(status.message) ? status.message : ''
   return <div className={`live ${review ? 'reviewing' : ''}`}>
     <div className={`stage ${status && (!status.ok || status.bad) ? 'warn' : ''}`}>
       <video ref={video} playsInline muted className={user ? 'mirror' : ''} hidden={!!SIM} />
       <canvas ref={canvas} />
-      {SIM && <p className="simtag">Simulated body, no camera</p>}
+      {SIM && !review && <p className="simtag">Simulated body, no camera</p>}
       {status?.phase === 'countdown' && <p className="count" key={status.count}>{status.count}</p>}
+      {moving && tally && !review && (!tally.done && tally.missed ? <p className="score trying"><b key={tally.missed}>{tally.missed}{u}</b><span>tried, none counted yet</span></p>
+        : <p className="score"><b key={tally.done}>{tally.done}{u}</b><span>of {tally.target}{u}</span>{tally.missed > 0 && <em key={tally.missed}>{tally.missed}{u} not counted</em>}</p>)}
       {!ready && !error && <p className="cue">Starting the camera and body tracker…</p>}
-      {error && <div className="overlay" role="alert"><h2>Camera not ready</h2><p>{error}</p><button className="primary" onClick={retry}>Try again</button></div>}
-      {overlay && <div className="overlay review">{overlay}</div>}
+      {error && <div className="overlay" role="alert"><h2>Camera not ready</h2><p>{error}</p><button className="primary" onClick={retry}>Try again</button><button onClick={onExit}>Exit</button></div>}
+      {overlay && <div className="overlay review" key={turn}>{overlay}</div>}
       {paused && <div className="overlay" role="alertdialog" aria-label={paused === 'hurt' ? 'Stopped' : 'Paused'}>
         {paused === 'hurt' ? hurt(() => setPaused(false))
-          : <><h2>Paused</h2><button className="primary" onClick={() => setPaused(false)}>Restart this set</button></>}
+          : <PauseMenu again={tally && tally.done + tally.missed ? 'Start this set again' : 'Carry on'} onAgain={again} sound={sound} onSound={() => { const on = !sound; setSound(on); voice.current.on = on }}
+              onFlip={SIM ? undefined : () => { setUser(!user); again() }} onExit={onExit} tracker={!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { switchMode(); again() }} />}>
+              {!!tally && tally.done + tally.missed > 0 && <button onClick={() => { setPaused(false); stopEarly.current() }}>End set and see how it went</button>}</PauseMenu>}
       </div>}
-      {ready && !paused && !review && status && <p className="cue" aria-live="polite">{status.message}</p>}
+      {ready && !paused && !review && news && <p className="cue" aria-live="polite">{news}</p>}
       {ready && !review && <div className="bar"><i style={{ transform: `scaleX(${status?.fraction ?? 0})` }} /></div>}
     </div>
     <aside className="panel" hidden={review}>
-      <p className="step">{step}</p>
-      <h1>{x.name}</h1>
-      <Figure detail id={like} exercise={id} side={side} calm={!SIM && (status?.phase === 'countdown' || status?.phase === 'record')} label={`Demonstration: ${text.todo}`} />
-      <p><b>Get ready.</b> {text.setup}</p>
-      <p><b>Then.</b> {text.todo}</p>
-      <div className="controls">
-        <button className="hurt" onClick={() => pause('hurt')} disabled={!!paused || review}>This hurts, stop</button>
-        <button onClick={() => pause('pause')} disabled={!!paused || !ready || review}>Pause</button>
-        <button onClick={() => { setStatus(null); setAttempt(n => n + 1) }} disabled={!!paused || !ready || review}>Restart</button>
-        <button onClick={() => stopEarly.current()} disabled={!!paused || review || status?.phase !== 'record'}>End set</button>
-        <button onClick={() => { const on = !sound; setSound(on); voice.current.on = on; if (!on) voice.current.stop() }} aria-pressed={sound}>Voice {sound ? 'on' : 'off'}</button>
-        {!SIM && <button onClick={() => { setStatus(null); setUser(!user) }} disabled={review}>Flip camera</button>}
-        <button onClick={onExit}>Exit</button>
-      </div>
-      {!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { setStatus(null); switchMode() }} />}
+      <Figure id={like} exercise={id} side={side} calm={!SIM && (status?.phase === 'countdown' || status?.phase === 'record')} label={`Demonstration: ${text.todo}`} />
+      <div><h1>{x.name}<small>{step}</small></h1><p className="now">{moving || status?.phase === 'countdown' ? text.todo : text.setup}</p></div>
+      <div className="controls"><button className="hurt" onClick={() => pause('hurt')} disabled={!!paused}>This hurts, stop</button><button onClick={() => pause('pause')} disabled={!!paused}>Pause</button></div>
     </aside>
   </div>
 }
 
+/** Repetitions, or seconds, to try a correction right away. */
+const FEW = { reps: 3, hold: 10 }
 /** One exercise from the plan. Does the left side, then the right, then reviews. */
-export function Coach({ id, unsteady, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; onExit: () => void; /** After every set. */ onSet?: (side: Side, sum: SetSummary) => void; onHurt?: () => void }) {
-  const spec = COACHED[id]!, total = spec.sides ? 2 : 1, voice = useRef(new Voice())
+export function Coach({ id, unsteady, next, gentler, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; /** Where to go after this exercise. */ next?: { label: string; go: () => void }; /** A gentler exercise, offered when a second try doesn’t work either. */ gentler?: { label: string; go: () => void }; onExit: () => void; /** After every full set. */ onSet?: (side: Side, sum: SetSummary) => void; onHurt?: () => void }) {
+  const spec = COACHED[id]!, total = spec.sides ? 2 : 1, few = FEW[spec.mode], voice = useRef(new Voice())
   const [turn, setTurn] = useState(0) // counts up through left, right, left, right
   const [sets, setSets] = useState<(DoneSet & { trace: Trace })[]>([])
   const [review, setReview] = useState(false)
-  const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : ''
+  const [fix, setFix] = useState('') // the cue being practised in a short set
+  const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : '', mine = sets.slice(-total), tips = tipsOf(mine)
   const end = (sum: SetSummary, trace: Trace) => {
-    setSets(old => [...old, { side: sideName, sum, trace }]); onSet?.(side, sum)
+    const all = [...sets, { side: sideName, sum, trace }]
+    setSets(all)
+    if (!fix) onSet?.(side, sum) // a few repetitions of practice are not a set
     if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
-    voice.current.say(!sum.done && !sum.missed ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
+    const now = all.slice(-total), tip = tipsOf(now)[0]?.tip
+    voice.current.say(now.every(s => !s.sum.done && !s.sum.missed) ? 'I couldn’t see enough that time.' : `Set finished. ${wentWell(now, all.slice(-2 * total, -total)) ?? ''} ${tip ? `Next, fix this. ${tip}` : 'Good form.'}`)
     setReview(true)
   }
+  const stuck = !!fix && !mine.some(s => s.sum.done) && mine.some(s => s.sum.missed)
+  const go = (cue: string) => { setFix(cue); setTurn(turn + 1); setReview(false) }
   if (unsteady) return <main className="narrow"><h1>Do this one with someone nearby</h1><p>You said you’ve fallen or often feel unsteady, so the app won’t coach you through standing on one leg.</p><button className="primary" onClick={onExit}>Back</button></main>
-  return <CoachStage set={{ id, side, intro: turn === 0 ? 9000 : 7000 }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
-    step={`${spec.sides ? `${sideName === 'left' ? 'Left' : 'Right'} side, set ` : 'Set '}${Math.floor(turn / total) + 1}`}
+  return <CoachStage set={{ id, side, target: fix ? few : undefined, intro: turn === 0 ? 9000 : fix ? 5000 : 7000, say: fix ? `${spec.sides ? `Your ${sideName} side. ` : ''}${few}${spec.mode === 'hold' ? ' seconds' : ''} more. Remember: ${fix}.` : undefined }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
+    step={[sideName && `${sideName === 'left' ? 'Left' : 'Right'} side`, fix ? `Practise: ${fix}` : `Set ${Math.floor(turn / total) + 1}`].filter(Boolean).join(', ')}
     hurt={back => <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
       <button className="primary" onClick={() => { onHurt?.(); onExit() }}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
-    overlay={review && <><SetReview name={INFO[id].name} sets={sets} blind={spec.blind} />
-      <WrongReport name={INFO[id].name} sets={sets.slice(-total)} />
-      <div className="row"><button className="primary" onClick={() => { setTurn(turn + 1); setReview(false) }}>Do another set</button><button onClick={onExit}>Finish</button></div></>} />
+    overlay={review && <><SetReview sets={sets} now={total} stuck={stuck} />
+      <div className="nexts">{stuck && gentler && <button className="go" onClick={gentler.go}>{gentler.label}</button>}{tips[0] ? <button className={stuck && gentler ? '' : 'go'} onClick={() => go(tips[0].cue)}>Try {few}{spec.mode === 'hold' ? ' seconds' : ''} more with this fix</button> : <button className="go" onClick={() => go('')}>{mine.some(s => s.sum.done) ? 'Do another set' : 'Try again'}</button>}
+        {next && <button onClick={next.go}>{next.label}</button>}<button onClick={onExit}>Finish</button></div>
+      <p className="quiet"><b>Not checked:</b> {spec.blind}</p><WrongReport name={INFO[id].name} sets={mine} /></>} />
 }

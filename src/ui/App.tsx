@@ -4,14 +4,14 @@ import type { ExerciseId } from '../analysis/exercises'
 import { buildReport } from '../analysis/findings'
 import type { CheckResult } from '../analysis/runner'
 import { isCoached } from '../coach/coach'
-import { addSet, begin, clearDaily, dayOf, isDone, leaveOut, loadDays, loadProgrammes, ONE_LEG, planOn, saveDays, saveProgrammes, STARTER, tick, type Days, type Item, type Programme } from '../plan/daily'
+import { addSet, begin, clearDaily, dayOf, due, isDone, leaveOut, loadDays, loadProgrammes, ONE_LEG, planOn, saveDays, saveProgrammes, STARTER, tick, type Days, type Item, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
 import { INFO, type CoachId } from '../workout/moves'
 import { SIM } from './camera'
-import { CheckPage, idsFor, mins } from './CheckPage'
+import { CheckPage } from './CheckPage'
 import { Coach } from './Coach'
 import { ExercisePage } from './ExercisePage'
-import { GROUPS } from './groups'
+import { idsFor, mins, QUICK } from './groups'
 import { clearVisits, saveVisits, visits, type Visit } from './history'
 import { Landing } from './Landing'
 import { Library } from './Library'
@@ -49,9 +49,9 @@ export function App() {
   const { page, arg, go } = useRoute(returning || welcomed() && NATIVE ? 'today' : NATIVE || !welcomed() && matchMedia('(max-width: 720px)').matches ? 'welcome' : 'about')
   const [flags, setFlags] = useState<string[]>([]), [unsteady, setUnsteady] = useState(() => programmes.at(-1)?.unsteady ?? false)
   const [safe, setSafe] = useState(false), wanted = useRef<((unsteady: boolean) => void) | null>(null)
-  const [picked, setPicked] = useState<string[]>(GROUPS.map(g => g.name))
+  const [picked, setPicked] = useState(QUICK)
   const [run, setRun] = useState<CheckId[]>([]), [results, setResults] = useState<CheckResult[]>([]), [redo, setRedo] = useState(false)
-  const [before, setBefore] = useState<Visit>()
+  const [before, setBefore] = useState<Visit['numbers']>()
   useEffect(() => { document.title = page === 'about' ? PAGES.about : `${page === 'exercise' && isExercise(arg) ? INFO[arg].name : PAGES[page]} | Everform` }, [page, arg])
 
   /** The safety questions come once per visit, right before the first movement. */
@@ -68,7 +68,7 @@ export function App() {
     setResults(merged)
     if (!SIM) {
       const old = visits(), earlier = redo ? old.slice(0, -1) : old, numbers = buildReport(merged).numbers
-      setBefore(earlier.at(-1))
+      setBefore(earlier.length ? Object.assign({}, ...earlier.map(v => v.numbers)) : undefined)
       const next = Object.keys(numbers).length ? [...earlier, { date: new Date().toISOString(), numbers }] : old
       saveVisits(next); setPast(next)
     }
@@ -80,10 +80,15 @@ export function App() {
   const inPlan = (id: CoachId) => current?.items.find(i => i.id === id)
   const coach = (id: CoachId) => { if (inPlan(id)) go(`coach/${id}`); else guard(() => go(`coach/${id}`, !safe)) }
 
+  // After an exercise: the next one in today's plan, or how to get a plan.
+  const after = (id: CoachId) => {
+    const n = current && due(programmes, now).find(i => i.id !== id && !isDone(i.id, days[now]?.[i.id]))
+    return !current ? { label: `Quick body check, about ${mins(QUICK, unsteady)} min`, go: () => go('check', true) } : n ? { label: `Next: ${INFO[n.id].name}`, go: () => go(isCoached(n.id) && inPlan(id) ? `coach/${n.id}` : `exercise/${n.id}`, true) } : undefined
+  }
   if (page === 'live' && run.length) return <Live ids={run} onDone={done} onExit={exit} />
-  if (page === 'coach' && isExercise(arg) && (safe || inPlan(arg))) return <Coach key={arg} id={arg} unsteady={unsteady && (ONE_LEG as CoachId[]).includes(arg)} onExit={() => { if (inPlan(arg) && isDone(arg as ExerciseId, days[now]?.[arg as ExerciseId])) go('today', true); else back(`exercise/${arg}`) }}
+  if (page === 'coach' && isExercise(arg) && (safe || inPlan(arg))) return <Coach key={arg} id={arg} next={after(arg)} gentler={arg === 'squat' ? { label: 'Try squats to a chair', go: () => go('coach/gobletSquat', true) } : undefined} unsteady={unsteady && (ONE_LEG as CoachId[]).includes(arg)} onExit={() => { if (inPlan(arg) && isDone(arg as ExerciseId, days[now]?.[arg as ExerciseId])) go('today', true); else back(`exercise/${arg}`) }}
     onSet={(side, sum) => { record((d, t) => addSet(d, t, arg, side, sum)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
-  if (page === 'welcome') return <Welcome minutes={mins(GROUPS.map(g => g.name), unsteady)} onTry={() => { history.replaceState(null, '', '#/exercise/squat'); coach('squat') }} onCheck={() => go('check', true)} onLook={() => go('today', true)} />
+  if (page === 'welcome') return <Welcome minutes={mins(QUICK, unsteady)} onTry={() => { history.replaceState(null, '', '#/exercise/squat'); coach('squat') }} onCheck={() => go('check', true)} onLook={() => go('today', true)} />
   if (page === 'about') return <Landing returning={returning || !!current} />
   if (page === 'stop') return <main className="page narrow"><h1>Please see a professional first</h1><p>What you ticked needs a person to look at it before you do movement tests.</p>
     <p><b>Get urgent care now</b> for chest pain, fainting, sudden weakness, or new loss of bladder or bowel control. For the others, contact your doctor or physiotherapist.</p>
@@ -99,8 +104,8 @@ export function App() {
     return <Shell tab={item ? 'today' : 'train'}><ExercisePage key={arg} id={arg} onCoach={() => coach(arg)} onBack={() => back(item ? 'today' : 'exercises')}
       plan={item && { why: item.why, done: isDone(id, d), ticked: !!d?.ticked, out: current!.out.includes(id), onTick: () => record((x, t) => tick(x, t, id)), onOut: out => changePlan(leaveOut(programmes, id, out)) }} /></Shell> }
   if (page === 'progress') return <Shell tab="progress"><Progress programmes={programmes} days={days} past={past} onForgetPlan={() => { clearDaily(); setProgrammes([]); setDays({}) }} onForgetChecks={() => { clearVisits(); setPast([]) }} /></Shell>
-  if (page === 'report' && results.length) return <Shell tab="check"><ReportView onDaily={daily} hasDaily={!!current} key={results.map(r => r.id + r.quality).join()} results={results} before={before} onHome={() => go('today')} onCoach={coach} onRedo={x => guard(() => { setRedo(true); setRun(x); go('live') })} /></Shell>
-  if (page === 'today' || page === 'exercise' || page === 'coach') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={id => (isCoached(id) ? coach(id) : go(`exercise/${id}`))} /> : <NoPlan minutes={mins(GROUPS.map(g => g.name), unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
+  if (page === 'report' && results.length) return <Shell tab="check"><ReportView onDaily={daily} hasDaily={!!current} key={results.map(r => r.id + r.quality).join()} results={results} before={before} unsteady={unsteady} onHome={() => go('today')} onCoach={coach} onRedo={x => guard(() => { setRedo(true); setRun(x); go('live') })} /></Shell>
+  if (page === 'today' || page === 'exercise' || page === 'coach') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={id => (isCoached(id) ? coach(id) : go(`exercise/${id}`))} /> : <NoPlan minutes={mins(QUICK, unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
   return <Shell tab="check"><CheckPage picked={picked} unsteady={unsteady} past={past} hasReport={results.length > 0} onPick={setPicked}
     onStart={() => guard(u => { const ids = idsFor(picked, u); if (!ids.length) return go('check', true); setRedo(false); setResults([]); setRun(ids); go('live', !safe) })} /></Shell>
 }

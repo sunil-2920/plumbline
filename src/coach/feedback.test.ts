@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { feedback, tracer, WRONG } from './feedback'
 
-const sum = { mode: 'reps' as const, done: 3, missed: 2, target: 8, tips: [{ id: 'lean', tip: 'Chest up', count: 2 }] }
+const sum = { mode: 'reps' as const, done: 3, missed: 2, target: 8, tips: [{ id: 'lean', tip: 'Chest up', cue: 'Chest up', count: 2 }] }
 it('notes each thing the app said once, timed from the start of the set', () => {
   const t = tracer()
   t.add(1000, false, true, 'Step back'); t.add(1100, false, true, 'Step back'); t.add(3000, true, true); t.add(5000, true, false, '1'); t.add(5100, true, true); t.add(9000, true, true, 'Not counted. Chest up')

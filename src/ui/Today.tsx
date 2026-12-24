@@ -1,6 +1,6 @@
 import { EXERCISES, type ExerciseId } from '../analysis/exercises'
 import { isCoached } from '../coach/coach'
-import { between, dateOf, dayOf, due, isDone, KEEP, markOf, minutes, planOn, RETEST_DAYS, setsDone, setsOf, shift, streak, type Days, type Mark, type Programme } from '../plan/daily'
+import { between, dateOf, dayOf, due, isDone, markOf, minutes, needed, planOn, RETEST_DAYS, setsDone, setsOf, shift, streak, type Days, type Mark, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
 import { doseOf, ExerciseRow } from './ExerciseRow'
 import { Figure, likeOf } from './Figure'
@@ -28,7 +28,7 @@ const greeting = () => { const h = new Date().getHours(); return h < 5 || h >= 1
 /** Before there is a plan. */
 export const NoPlan = ({ minutes, onGeneral }: { minutes: number; onGeneral: () => void }) => <main className="page home">
   <Mast><p className="head date">{greeting()}</p><Scan over={WHOLE} label="A 3D person turning, with the areas the check covers lighting up" />
-    <div className="cap"><h1>How does your body move?</h1><p>See what’s tight or uneven, and get a plan for it.</p><a className="btn go" href="#/check">Check my body, about {minutes} min</a></div></Mast>
+    <div className="cap"><h1>How does your body move?</h1><p>See what’s tight or uneven, and get a plan for it.</p><a className="btn go" href="#/check">Quick body check, about {minutes} min</a></div></Mast>
   <h2>Got a minute?</h2><p className="under">One set, counted and corrected live.</p>
   <div className="reel">{(['squat', 'wallAngel', 'pushup', 'sideStretch', 'plank', 'curl'] as const).map(id => <Poster key={id} id={id} note={doseOf(id).replace(/^\d+ (sets|holds) of/, 'One set of')} />)}</div>
   <section className="offer"><Figure still id={likeOf('hinge')} exercise="hinge" label="" /><div><h2>Start gently</h2><p>Five easy exercises a day. Swap them after a body check.</p><button onClick={onGeneral}>Use this plan</button></div></section></main>
@@ -36,7 +36,7 @@ export const NoPlan = ({ minutes, onGeneral }: { minutes: number; onGeneral: () 
 export function Today({ programmes, days, onStart }: { programmes: Programme[]; days: Days; onStart: (id: ExerciseId) => void }) {
   const today = dayOf(new Date()), plan = planOn(programmes, today)!, items = due(programmes, today), log = days[today] ?? {}, workouts = workoutDays()
   const left = items.filter(i => !isDone(i.id, log[i.id])), next = left[0], mark = (d: string) => markOf(programmes, days, workouts, d, today)
-  const s = streak(programmes, days, workouts, today), kept = mark(today) === 'done', goal = GOALS.find(g => g > s.now), need = Math.min(KEEP, items.length), age = between(plan.from, today)
+  const s = streak(programmes, days, workouts, today), kept = mark(today) === 'done', goal = GOALS.find(g => g > s.now), need = needed(programmes, today), age = between(plan.from, today)
   const note = (id: ExerciseId) => { const d = log[id], n = setsDone(id, d); return !d || d.ticked ? undefined : n && isCoached(id) ? `${doseOf(id)}. ${Math.min(n, setsOf(id))} of ${setsOf(id)} sets done` : !n && (d.left || d.right) ? `${doseOf(id)}. One side done` : undefined }
   return <main className="page home"><Mast><header className="head hi"><div><p className="date">{dateOf(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
     <h1>{!items.length ? 'Rest day' : !left.length ? 'Done for today' : greeting()}</h1></div><a className={`flame ${kept ? 'lit' : ''}`} href="#/progress" aria-label={`${s.now} day streak`}><b>{s.now}</b><span>day streak</span></a></header>

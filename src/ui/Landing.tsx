@@ -43,7 +43,7 @@ export function Landing({ returning }: { returning: boolean }) {
 
     <section className="band white"><h2>Only good repetitions count</h2><p className="lede">Pick an exercise, switch to the common mistake, and drag the person to see it from any side.</p><Try /></section>
 
-    <section className="band tint" id="checks"><h2>What it checks</h2><p className="lede">Do them all for a full picture, or only your upper or lower body.</p>
+    <section className="band tint" id="checks"><h2>What it checks</h2><p className="lede">Start with a quick check of about 5 minutes, or do them all for the full picture.</p>
       <dl className="checks">{GROUPS.map(g => <div key={g.name}><dt>{g.name}</dt><dd>{g.what}</dd></div>)}</dl></section>
 
     <section className="band two"><div><h2>Honest about its limits</h2><p>One camera can’t see everything, and the app says so when it isn’t sure.</p></div>

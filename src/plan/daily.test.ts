@@ -59,8 +59,14 @@ describe('streak', () => {
     expect(now(on(0, 1), 9)).toBe(0)
   })
   it('one exercise is not enough, unless only one is due', () => {
-    expect(now(tick({}, D0, 'kneeToWall'), 0)).toBe(0)
+    expect(now(tick({}, shift(D0, 1), 'kneeToWall'), 1)).toBe(0)
+    expect(now(tick(tick({}, shift(D0, 1), 'kneeToWall'), shift(D0, 1), 'wallAngel'), 1)).toBe(1)
     expect(now(tick({}, D0, 'kneeToWall'), 0, begin([], it4(['kneeToWall']), D0, false))).toBe(1)
+  })
+  it('starting a plan never takes away a day already earned', () => {
+    const d = tick({}, D0, 'squat' as ExerciseId)
+    expect(streak([], d, none, D0).now).toBe(1)
+    expect(now(d, 0)).toBe(1); expect(now(d, 1)).toBe(1)
   })
   it('rest days never break it', () => {
     const p = begin([], it4(['gobletSquat', 'hinge']), D0, false)

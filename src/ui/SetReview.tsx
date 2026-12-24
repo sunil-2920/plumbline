@@ -1,19 +1,30 @@
 import type { SetSummary } from '../coach/coach'
 
 export interface DoneSet { side: string; sum: SetSummary }
+const sum = (sets: DoneSet[], k: 'done' | 'missed') => sets.reduce((n, s) => n + s.sum[k], 0)
+const triedIn = (sets: DoneSet[]) => sum(sets, 'done') + sum(sets, 'missed')
+export const tipsOf = (sets: DoneSet[]) => [...new Map(sets.flatMap(s => s.sum.tips).sort((a, b) => b.count - a.count).map(t => [t.id, t])).values()]
+/** One thing that really went well: better than last time, or something every repetition had. Nothing is made up. */
+export function wentWell(now: DoneSet[], before: DoneSet[] = []) {
+  const n = triedIn(now), b = triedIn(before), good = sum(now, 'done')
+  if (b && n > 1 && good / n > sum(before, 'done') / b) return `Better: ${good} of ${n} counted, up from ${sum(before, 'done')} of ${b}.`
+  return now.map(s => s.sum).find(s => s.well)?.well
+}
 
-/** What went well, what to change, and what the camera could not judge. */
-export function SetReview({ name, sets, blind }: { name: string; sets: DoneSet[]; blind: string }) {
-  const seen = sets.filter(s => s.sum.done > 0 || s.sum.missed > 0), clean = seen.length > 0 && seen.every(s => !s.sum.tips.length)
-  const tips = [...new Map(seen.flatMap(s => s.sum.tips).sort((a, b) => b.count - a.count).map(t => [t.id, t])).values()]
-  const easier = seen.find(s => s.sum.easier)?.sum.easier
+/** What went well and the one thing to change. */
+export function SetReview({ sets, now, stuck = false }: { sets: DoneSet[]; /** How many of the last sets make up this turn: two for a left and a right. */ now: number; /** The correction didn’t work either, so make it easier instead of repeating it. */ stuck?: boolean }) {
+  const mine = sets.slice(-now), good = sum(mine, 'done'), tried = triedIn(mine), tips = tipsOf(mine), well = wentWell(mine, sets.slice(-2 * now, -now))
+  const u = sets[0].sum.mode === 'hold' ? ' s' : '', easier = mine.find(s => s.sum.easier)?.sum.easier, many = sets.length > 1
   return <>
-    <h1>{!seen.length ? 'I couldn’t see enough' : clean ? 'Good form' : tips.length > 1 ? `${tips.length} things to fix` : 'One thing to fix'}</h1>
-    <p>{!seen.length ? 'No clear repetition or hold was seen. Try more light, a clearer view of your whole body, or a slightly bigger movement.' : clean ? `${name}: nothing the camera can see needed correcting.` : `${name}. ${tips.length > 1 ? 'Start with the first one, and fix it' : 'Fix it'} before you do more.`}</p>
-    {seen.length > 0 && <table><thead><tr><th>Set</th><th>Counted</th><th>Not counted</th></tr></thead><tbody>{sets.map((s, i) => { const u = s.sum.mode === 'hold' ? ' s' : ''; return <tr key={i}><td>{i + 1}{s.side && `, ${s.side}`}</td><td>{s.sum.done}{u} of {s.sum.target}{u}</td><td>{s.sum.missed}{u}</td></tr> })}</tbody></table>}
-    {seen.some(s => s.sum.missed > 0) && <p>{seen[0].sum.mode === 'hold' ? 'The timer only runs while your form is good.' : 'Only repetitions with good form count.'}</p>}
-    {tips.length > 0 && <ol className="tips">{tips.map(t => <li key={t.id}>{t.tip}</li>)}</ol>}
-    {easier && <p className="notice"><b>Make it easier next time.</b> {easier} Good form at an easier level helps more than poor form at a harder one.</p>}
-    <p className="quiet"><b>Not checked:</b> {blind}</p>
+    <h1>{stuck ? 'Let’s make it easier' : !tried ? 'I couldn’t see enough' : !sum(mine, 'missed') ? `${good}${u} counted. ${tips.length ? 'Nice work' : 'Good form'}` : !good ? `${tried}${u} tried. Now let’s make them count` : `${tried}${u} tried, ${good}${u} counted`}</h1>
+    {!tried && <p>Try more light, a clearer view of your whole body, or a slightly bigger movement.</p>}
+    {tried > 0 && <ul className="verdict">
+      {stuck && easier && <li className="well"><small>Try this instead</small>{easier} Plenty of people start there.</li>}
+      {well && <li className="well"><small>Went well</small>{well}</li>}
+      {tips[0] ? <li className="fix"><small>{stuck ? 'Still the thing to fix' : 'Fix this next'}</small>{tips[0].tip}</li> : <li className="well"><small>To fix</small>Nothing the camera can see.</li>}</ul>}
+    {easier && !stuck && <p>Still hard? {easier} Good form at an easier level helps more.</p>}
+    {(tips.length > 1 || many) && <details className="more"><summary>More about {many ? 'your sets' : 'this set'}</summary>
+      {tips.length > 1 && <><p>Work on these after that:</p><ul>{tips.slice(1).map(t => <li key={t.id}>{t.tip}</li>)}</ul></>}
+      {many && <table><thead><tr><th>Set</th><th>Counted</th><th>Not counted</th></tr></thead><tbody>{sets.map((s, i) => <tr key={i}><td>{i + 1}{s.side && `, ${s.side}`}</td><td>{s.sum.done}{u}</td><td>{s.sum.missed}{u}</td></tr>)}</tbody></table>}</details>}
   </>
 }

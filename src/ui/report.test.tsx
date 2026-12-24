@@ -18,7 +18,7 @@ const play = (id: CheckId) => {
 
 it('shows walking, lunge, single-leg and shoulder results on the report page', () => {
   const ids: CheckId[] = ['walk', 'lungeL', 'lungeR', 'slSquatL', 'slSquatR', 'armsOut', 'handBack']
-  const text = renderToStaticMarkup(<ReportView onDaily={() => {}} hasDaily={false} results={ids.map(play)} onCoach={() => {}} onRedo={() => {}} onHome={() => {}} />).replace(/<[^>]+>/g, '\n')
-  for (const t of ['You take short steps', 'Your steps look uneven', 'You lean forward when you walk', 'Shallow lunge with your left leg in front', 'Your left knee drifts inward on one leg', 'Limited sideways reach with your left arm', 'Limited reach behind your back with your right hand', 'Your plan', 'Coach me', 'Steps a minute']) expect(text).toContain(t)
+  const text = renderToStaticMarkup(<ReportView unsteady={false} onDaily={() => {}} hasDaily={false} results={ids.map(play)} onCoach={() => {}} onRedo={() => {}} onHome={() => {}} />).replace(/<[^>]+>/g, '\n')
+  for (const t of ['You take short steps', 'Your steps look uneven', 'You lean forward when you walk', 'Shallow lunge with your left leg in front', 'Your left knee drifts inward on one leg', 'Limited sideways reach with your left arm', 'Limited reach behind your back with your right hand', 'Your starting plan', 'Not checked', 'Coach me', 'Steps a minute']) expect(text).toContain(t)
   expect(text).not.toMatch(/undefined|NaN/)
 })

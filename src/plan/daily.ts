@@ -83,10 +83,12 @@ export const isDone = (id: CoachId, d?: Done) => setsDone(id, d) > 0
 export const doneOn = (days: Days, day: string) => (Object.keys(days[day] ?? {}) as CoachId[]).filter(id => known(id) && isDone(id, days[day][id]))
 
 export type Mark = 'done' | 'rest' | 'missed' | 'open' | 'before'
+/** Exercises that make a day count. The day a plan starts needs only one, so starting never takes away a day already earned. */
+export const needed = (all: Programme[], day: string) => (planOn(all, day)?.from === day ? 1 : Math.min(KEEP, due(all, day).length || 1))
 /** How a day went. `workouts` holds the days with a logged workout, which count as well. */
 export function markOf(all: Programme[], days: Days, workouts: Set<string>, day: string, today: string): Mark {
   const n = doneOn(days, day).length, want = due(all, day).length
-  if (workouts.has(day) || (n > 0 && n >= Math.min(KEEP, want || 1))) return 'done'
+  if (workouts.has(day) || n >= needed(all, day)) return 'done'
   if (day > today || day === today) return want ? 'open' : planOn(all, day) ? 'rest' : 'before'
   return !planOn(all, day) ? 'before' : want ? 'missed' : 'rest'
 }

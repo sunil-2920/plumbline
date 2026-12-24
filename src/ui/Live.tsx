@@ -7,6 +7,7 @@ import type { Frame } from '../pose/types'
 import { simulate } from '../sim/body'
 import { drawTracked, SIM, useCamera } from './camera'
 import { Figure } from './Figure'
+import { PauseMenu } from './PauseMenu'
 import { Tracker } from './Tracker'
 import { Voice } from './voice'
 
@@ -94,7 +95,7 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
 
   const pause = (why: 'pause' | 'hurt') => { voice.current.stop(); setPaused(why) }
   const skip = () => { if (index + 1 < ids.length) { setIndex(index + 1); setStatus(null); setPaused(false) } else onDone(results.current) }
-  const phase = status?.phase
+  const phase = status?.phase, again = () => { setStatus(null); setAttempt(n => n + 1); setPaused(false) }
 
   return (
     <div className="live">
@@ -104,33 +105,22 @@ export function Live({ ids, onDone, onExit }: { ids: CheckId[]; onDone: (r: Chec
         {SIM && <p className="simtag">Simulated body, no camera</p>}
         {phase === 'countdown' && <p className="count" key={status!.count}>{status!.count}</p>}
         {!ready && !error && <p className="cue">Starting the camera and body tracker…</p>}
-        {error && <div className="overlay" role="alert"><h2>Camera not ready</h2><p>{error}</p><button className="primary" onClick={() => retry()}>Try again</button></div>}
+        {error && <div className="overlay" role="alert"><h2>Camera not ready</h2><p>{error}</p><button className="primary" onClick={() => retry()}>Try again</button><button onClick={onExit}>Exit</button></div>}
         {paused && <div className="overlay" role="alertdialog" aria-label={paused === 'hurt' ? 'Stopped' : 'Paused'}>
           {paused === 'hurt' ? <><h2>Stop there and rest</h2><p>This check will be marked as painful, and exercises that load the area will be left out. If the pain is sharp or doesn’t settle, end here and see a professional.</p>
             <button className="primary" onClick={() => onDone([...results.current, { id: check.id, measures: {}, quality: 'poor', hurt: true }])}>End and see report</button>
             <button onClick={() => finish({ id: check.id, measures: {}, quality: 'poor', hurt: true })}>It settled, go to the next check</button>
             <button onClick={() => setPaused(false)}>Pressed by mistake</button></>
-            : <><h2>Paused</h2><button className="primary" onClick={() => setPaused(false)}>Restart this check</button></>}
+            : <PauseMenu again="Carry on with this movement" onAgain={again} sound={sound} onSound={() => { const on = !sound; setSound(on); voice.current.on = on }} onFlip={SIM ? undefined : () => { setUser(!user); again() }} onExit={onExit}
+                tracker={!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { switchMode(); again() }} />}><button onClick={skip}>Skip this movement</button></PauseMenu>}
         </div>}
-        {ready && !paused && status && <p className="cue" aria-live="polite">{status.message}</p>}
+        {ready && !paused && status && status.message !== check.setup && <p className="cue" aria-live="polite">{status.message}</p>}
         {ready && <div className="bar"><i style={{ transform: `scaleX(${status?.fraction ?? 0})` }} /></div>}
       </div>
       <aside className="panel">
-        <p className="step">{index + 1} of {ids.length}</p>
-        <h1>{check.name}</h1>
-        <Figure id={check.id} calm={!SIM && (status?.phase === 'countdown' || status?.phase === 'record')} label={`Demonstration: ${check.todo}`} />
-        <p><b>Get ready.</b> {check.setup}</p>
-        <p><b>Then.</b> {check.todo}</p>
-        <div className="controls">
-          <button className="hurt" onClick={() => pause('hurt')} disabled={!!paused}>This hurts, stop</button>
-          <button onClick={() => pause('pause')} disabled={!!paused || !ready}>Pause</button>
-          <button onClick={() => { setStatus(null); setAttempt(n => n + 1) }} disabled={!!paused || !ready}>Restart</button>
-          <button onClick={skip} disabled={!!error}>Skip</button>
-          <button onClick={() => { const on = !sound; setSound(on); voice.current.on = on; if (!on) voice.current.stop() }} aria-pressed={sound}>Voice {sound ? 'on' : 'off'}</button>
-          {!SIM && <button onClick={() => { setStatus(null); setUser(!user) }}>Flip camera</button>}
-          <button onClick={onExit}>Exit</button>
-        </div>
-      {!SIM && <Tracker source={source} ready={ready} mode={mode} onSwitch={() => { setStatus(null); switchMode() }} />}
+        <Figure id={check.id} calm={!SIM && (phase === 'countdown' || phase === 'record')} label={`Demonstration: ${check.todo}`} />
+        <div><h1>{check.name}<small>{index + 1} of {ids.length}</small></h1><p className="now">{phase === 'countdown' || phase === 'record' || phase === 'done' ? check.todo : check.setup}</p></div>
+        <div className="controls"><button className="hurt" onClick={() => pause('hurt')} disabled={!!paused}>This hurts, stop</button><button onClick={() => pause('pause')} disabled={!!paused}>Pause</button></div>
       </aside>
     </div>
   )

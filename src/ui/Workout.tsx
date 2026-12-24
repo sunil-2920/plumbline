@@ -81,7 +81,7 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
     const at = sum.done || sum.missed ? done.length : null
     const sets = sum.done || sum.missed ? [...done, { move: now.id, done: sum.done, target: sum.target, missed: sum.missed, weight: m.weighted ? weights[now.id] : 0, unit: plan.unit }] : done
     keep(sets)
-    const tip = !sum.done && !sum.missed ? 'I couldn’t see that set.' : sum.tips[0] ? sum.tips[0].tip : 'Good form.'
+    const tip = !sum.done && !sum.missed ? 'I couldn’t see that set.' : `${sum.well ?? ''} ${sum.tips[0]?.tip ?? 'Good form.'}`
     if (!next) voice.current.say(`${sum.done ? `${of(now.id, sum.done).replace(' s', ' seconds')}. ` : ''}${tip} That was the last set.`)
     else { voice.current.say(`${sum.done ? `${sum.done}. ` : ''}${tip} Rest for ${plan.rest} seconds.`); warned.current = false; setLeft(plan.rest); setUntil(Date.now() + plan.rest * 1000) }
     setLast({ sum, trace, at })
@@ -105,15 +105,15 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
   }
   const mine = last?.at != null ? done[last.at] : null, sets = queue.filter(q => q.id === now.id).length
 
-  return <CoachStage set={{ id: now.id, side: 'L', target: plan.moves[now.id].target, intro: now.n === 1 ? 9000 : 2500, say: now.n === 1 ? undefined : `Set ${now.n}. Get into position.` }} turn={turn} voice={voice}
+  return <CoachStage set={{ id: now.id, side: 'L', loaded: m.weighted && weights[now.id] > 0, target: plan.moves[now.id].target, intro: now.n === 1 ? 9000 : 2500, say: now.n === 1 ? undefined : `Set ${now.n}. Get into position.` }} turn={turn} voice={voice}
     step={`Set ${now.n} of ${sets}, ${of(now.id, plan.moves[now.id].target)}${m.weighted && weights[now.id] ? `, ${weights[now.id]} ${plan.unit}` : ''}`}
     onEnd={rest} onExit={() => onDone(done)}
     hurt={back => <><h2>Stop there and rest</h2><p>Leave {m.name.toLowerCase()} out for now. If the pain is sharp, or doesn’t settle, stop the workout and see a physiotherapist or doctor.</p>
       <button className="primary" onClick={() => onDone(done)}>End the workout</button>{queue.slice(turn + 1).some(q => q.id !== now.id) && <button onClick={() => { back(); drop() }}>Skip to the next exercise</button>}<button onClick={back}>Pressed by mistake</button></>}
     overlay={last && <>
       {next ? <div className="resthead"><h1>Rest</h1><p className="clock" role="timer">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</p></div> : <h1>Last set done</h1>}
-      <p>{mine ? <><b>{m.name}, set {now.n}:</b> {of(now.id, mine.done)} counted{last.sum.missed ? `, ${last.sum.missed}${m.unit === 's' ? ' s' : ''} not counted` : ''}. {last.sum.tips[0]?.tip ?? 'Nothing the camera can see needed correcting.'}</> : <>I couldn’t see that set, so it isn’t in your log. Check that your whole body is in the picture.</>}</p>
-      {last.sum.easier && <p className="notice"><b>Consider making it easier.</b> {last.sum.easier}</p>}
+      <p>{mine ? <><b>{m.name}, set {now.n}:</b> {of(now.id, mine.done)} counted{last.sum.missed ? `, ${last.sum.missed}${m.unit === 's' ? ' s' : ''} not counted` : ''}. {last.sum.well}</> : <>I couldn’t see that set, so it isn’t in your log. Check that your whole body is in the picture.</>}</p>
+      {mine && <p><b>Next set:</b> {last.sum.tips[0]?.tip ?? 'Same again. Nothing the camera can see needed correcting.'}{last.sum.easier && ` Still hard? ${last.sum.easier}`}</p>}
       {mine && <div className="row"><Stepper label="Counted" value={mine.done} step={1} min={0} max={300} unit={m.unit === 's' ? ' s' : ''} onChange={v => fix({ done: v })} />
         {m.weighted && <Stepper label="Weight used" value={mine.weight} step={plan.unit === 'kg' ? 1 : 2.5} min={0} max={500} unit={` ${plan.unit}`} onChange={v => { fix({ weight: v }); setWeights({ ...weights, [now.id]: v }); onWeight(now.id, v) }} />}</div>}
       <WrongReport key={turn} name={m.name} sets={[{ side: '', sum: last.sum, trace: last.trace }]} onOpen={hold} />
