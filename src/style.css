@@ -1,5 +1,5 @@
 :root { --bg:#e9eef0; --card:#fff; --ink:#12333a; --soft:#4c666c; --line:#c5d1d4; --accent:#e4541a; --live:#ff7a3d; color-scheme:light; font:400 17px/1.5 Barlow,system-ui,sans-serif; color:var(--ink); background:var(--bg) }
-* { box-sizing:border-box } body { margin:0 } [hidden] { display:none!important }
+* { box-sizing:border-box } body { margin:0; padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) } [hidden] { display:none!important }
 h1,h2 { font-family:"Barlow Condensed",sans-serif; font-weight:600; line-height:1.05; margin:0; text-wrap:balance }
 h1 { font-size:clamp(2.2rem,6vw,3.2rem) } h2 { font-size:1.6rem } p { margin:.6rem 0; max-width:62ch } b { font-weight:600 }
 button { font:600 1rem Barlow,sans-serif; color:var(--ink); background:transparent; border:1.5px solid var(--ink); border-radius:8px; padding:.65rem 1.1rem; min-height:44px; cursor:pointer }
@@ -121,3 +121,6 @@ a { color:inherit } a:hover { color:var(--accent-ink) } :root { --accent-ink:#b9
 @media print { .top { display:none } }
 .wrong { background:rgb(255 255 255/.07); border-radius:10px; padding:1rem 1.2rem } .wrong .row { margin-top:.7rem; column-gap:.6rem } .wrong [aria-pressed=true] { background:#fff; color:var(--ink) } .wrong label { border:0; padding:.9rem 0 .3rem } .wrong textarea { width:100%; font:inherit; color:var(--ink); background:#fff; border:0; border-radius:8px; padding:.6rem .8rem } .wrong summary { padding:.4rem 0 } .wrong details > pre { margin:0; white-space:pre-wrap; overflow-wrap:anywhere; font-size:.85rem; user-select:all } .overlay button.link { text-decoration:underline }
 .bar2:empty { display:none }
+/* Phone cut-outs and home bars: dark areas reach the screen's edges, words and buttons stay clear of them. */
+.live,.hero { margin:calc(-1*env(safe-area-inset-top)) calc(-1*env(safe-area-inset-right)) 0 calc(-1*env(safe-area-inset-left)); padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
+.live { background:#0b2227 } .top { top:env(safe-area-inset-top) } .panel { padding-bottom:max(1rem,env(safe-area-inset-bottom))!important }
