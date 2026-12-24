@@ -10,7 +10,7 @@ import { ExerciseSteps } from './ExerciseSteps'
 import { Figure, likeOf } from './Figure'
 import { TrainTabs } from './Library'
 import { Shell } from './Shell'
-import { Stage } from './Stage'
+import { Mast } from './Stage'
 import { list } from './Today'
 import { Voice } from './voice'
 import { WrongReport } from './WrongReport'
@@ -42,9 +42,8 @@ export function Workout({ running, onStart, onStop }: { running: boolean; onStar
     <button className="primary" onClick={() => { setFinished(null); scrollTo(0, 0) }}>Done</button></main></Shell>
 
   const lineup = picked.slice(0, 3)
-  return <Shell tab="train"><main className="page train"><h1>Train</h1><TrainTabs on="train" />
-    <Stage hue="ink" className="lineup"><div className="cast" aria-hidden="true">{(lineup.length ? lineup : ['squat' as MoveId]).map(id => <Figure still key={id} id={likeOf(id)} exercise={id} label="" />)}</div>
-      <div className="cap"><h2>{picked.length ? list(picked.slice(0, 3).map(id => MOVES[id].name)) + (picked.length > 3 ? ` +${picked.length - 3}` : '') : 'Pick your exercises'}</h2><p>{picked.length ? `${total} set${total === 1 ? '' : 's'}, about ${minutes} min. Hands free: it counts, corrects and times your rest.` : 'Switch on at least one below.'}</p></div></Stage>
+  return <Shell tab="train"><main className="page train"><Mast className="lineup"><div className="head"><h1>Train</h1><TrainTabs on="train" /></div><div className="cast" aria-hidden="true">{(lineup.length ? lineup : ['squat' as MoveId]).map(id => <Figure still key={id} id={likeOf(id)} exercise={id} label="" />)}</div>
+      <div className="cap"><h2>{picked.length ? list(picked.slice(0, 3).map(id => MOVES[id].name)) + (picked.length > 3 ? ` +${picked.length - 3}` : '') : 'Pick your exercises'}</h2><p>{picked.length ? `${total} set${total === 1 ? '' : 's'}, about ${minutes} min. Hands free: it counts, corrects and times your rest.` : 'Switch on at least one below.'}</p><button className="go" disabled={!picked.length} onClick={onStart}>{SIM ? 'Start simulation' : 'Start workout'}</button></div></Mast>
     <ul className="moves">{IDS.map(id => { const m = MOVES[id], c = plan.moves[id], last = lastTime(log, id); return <li key={id} className={c.on ? 'on' : ''}>
       <label><Thumb id={id} /><span><b>{m.name}</b><small>{c.on ? `${c.sets} × ${c.target}${m.unit === 's' ? ' s' : ''}${m.weighted && c.weight ? `, ${c.weight} ${plan.unit}` : ''}` : m.needs}</small></span><input type="checkbox" className="switch" checked={c.on} onChange={() => edit(id, { on: !c.on })} /></label>
       {c.on && <details><summary>Adjust and see how</summary><div className="row"><Stepper label="Sets" value={c.sets} step={1} min={1} max={8} onChange={sets => edit(id, { sets })} />
@@ -56,7 +55,6 @@ export function Workout({ running, onStart, onStop }: { running: boolean; onStar
       <div className="stepper" role="group" aria-label="Weight unit"><span>Weight unit</span><div className="presets">{(['kg', 'lb'] as const).map(u => <button key={u} aria-pressed={plan.unit === u} onClick={() => u !== plan.unit && change({ ...plan, unit: u, moves: Object.fromEntries(IDS.map(id => [id, { ...plan.moves[id], weight: u === 'lb' ? Math.round(plan.moves[id].weight * 2.205 / 2.5) * 2.5 : Math.round(plan.moves[id].weight / 2.205) }])) as Plan['moves'] })}>{u}</button>)}</div></div></div>
     <h2>Before you start</h2>
     <ul><li>Warm up for 5 minutes, and do a light set first.</li><li>Pick a weight you could lift 2 or 3 more times than your target.</li><li>For heavy lifts use safety bars or a spotter. This app can’t catch a bar or tell you a lift is safe.</li><li>Set the camera 2 to 3 metres away with only you in the picture.</li></ul>
-    <div className="dock"><button className="primary go" disabled={!picked.length} onClick={onStart}>{SIM ? 'Start simulation' : 'Start workout'}</button></div>
     {log.length > 0 && <><h2>Your log</h2>{[...log].reverse().slice(0, 20).map(s => <details key={s.date} className="past"><summary>{day(s.date)}, {s.sets.length} set{s.sets.length > 1 ? 's' : ''}</summary><Table sets={s.sets} />
       <button onClick={() => { if (confirm('Delete this workout from your log?')) setLog(removeSession(s.date)) }}>Delete</button></details>)}<p className="quiet">Your log stays on this device.</p></>}
   </main></Shell>

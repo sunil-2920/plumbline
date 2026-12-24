@@ -4,7 +4,7 @@ import { between, dateOf, dayOf, due, isDone, KEEP, markOf, minutes, planOn, RET
 import { sessions } from '../workout/log'
 import { doseOf, ExerciseRow } from './ExerciseRow'
 import { Figure, likeOf } from './Figure'
-import { hueOf, Poster, Scan, Stage, WHOLE, worked } from './Stage'
+import { Mast, Poster, Scan, WHOLE, worked } from './Stage'
 
 export const workoutDays = () => new Set(sessions().map(s => dayOf(new Date(s.date))))
 /** a, b and c */
@@ -26,25 +26,25 @@ const Play = () => <span className="play" aria-hidden="true"><svg viewBox="0 0 2
 const greeting = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon' }
 
 /** Before there is a plan. */
-export const NoPlan = ({ minutes, onGeneral }: { minutes: number; onGeneral: () => void }) => <main className="page home"><h1>{greeting()}</h1>
-  <a className="stagebox sky feature" href="#/check"><Scan over={WHOLE} label="A 3D person turning, with the areas the check covers lighting up" />
-    <div className="cap"><h2>How does your body move?</h2><p>Follow a voice through simple movements. You’ll see what’s tight or uneven, and get a plan for it.</p><span className="btn primary">Check my body, about {minutes} min</span></div></a>
-  <h2>Got a minute?</h2><p className="under">Do one set. The coach counts and corrects you.</p>
+export const NoPlan = ({ minutes, onGeneral }: { minutes: number; onGeneral: () => void }) => <main className="page home">
+  <Mast><p className="head date">{greeting()}</p><Scan over={WHOLE} label="A 3D person turning, with the areas the check covers lighting up" />
+    <div className="cap"><h1>How does your body move?</h1><p>See what’s tight or uneven, and get a plan for it.</p><a className="btn go" href="#/check">Check my body, about {minutes} min</a></div></Mast>
+  <h2>Got a minute?</h2><p className="under">One set, counted and corrected live.</p>
   <div className="reel">{(['squat', 'wallAngel', 'pushup', 'sideStretch', 'plank', 'curl'] as const).map(id => <Poster key={id} id={id} note={doseOf(id).replace(/^\d+ (sets|holds) of/, 'One set of')} />)}</div>
-  <Stage hue="sage" className="offer"><Figure still id={likeOf('hinge')} exercise="hinge" label="" /><div><h2>Start gently</h2><p>Five easy exercises a day. Swap them after a body check.</p><button onClick={onGeneral}>Use this plan</button></div></Stage></main>
+  <section className="offer"><Figure still id={likeOf('hinge')} exercise="hinge" label="" /><div><h2>Start gently</h2><p>Five easy exercises a day. Swap them after a body check.</p><button onClick={onGeneral}>Use this plan</button></div></section></main>
 
 export function Today({ programmes, days, onStart }: { programmes: Programme[]; days: Days; onStart: (id: ExerciseId) => void }) {
   const today = dayOf(new Date()), plan = planOn(programmes, today)!, items = due(programmes, today), log = days[today] ?? {}, workouts = workoutDays()
   const left = items.filter(i => !isDone(i.id, log[i.id])), next = left[0], mark = (d: string) => markOf(programmes, days, workouts, d, today)
   const s = streak(programmes, days, workouts, today), kept = mark(today) === 'done', goal = GOALS.find(g => g > s.now), need = Math.min(KEEP, items.length), age = between(plan.from, today)
   const note = (id: ExerciseId) => { const d = log[id], n = setsDone(id, d); return !d || d.ticked ? undefined : n && isCoached(id) ? `${doseOf(id)}. ${Math.min(n, setsOf(id))} of ${setsOf(id)} sets done` : !n && (d.left || d.right) ? `${doseOf(id)}. One side done` : undefined }
-  return <main className="page home"><header className="hi"><div><p className="date">{dateOf(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+  return <main className="page home"><Mast><header className="head hi"><div><p className="date">{dateOf(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
     <h1>{!items.length ? 'Rest day' : !left.length ? 'Done for today' : greeting()}</h1></div><a className={`flame ${kept ? 'lit' : ''}`} href="#/progress" aria-label={`${s.now} day streak`}><b>{s.now}</b><span>day streak</span></a></header>
+      {next ? <><Figure key={next.id} id={likeOf(next.id)} exercise={next.id} label={`Demonstration: ${EXERCISES[next.id].name}`} />
+          <button className="cap line" onClick={() => onStart(next.id)}><span><small>{left.length < items.length ? 'Up next' : 'First up'}</small><strong>{EXERCISES[next.id].name}</strong><span>{doseOf(next.id)}</span></span><Play /></button></>
+        : items.length ? <><Figure spin id="postureFront" muscles={worked(items.map(i => i.id)).muscles} label="A 3D person with the muscles you used today lit up" /><div className="cap"><h2>All {items.length} done</h2><p>You worked your {list(worked(items.map(i => i.id)).names.slice(0, 4))}. Extra sets are optional.</p></div></>
+        : <><Figure id="sideBend" label="A 3D person stretching gently to the side" /><div className="cap"><h2>Let your body catch up</h2><p>Rest is part of the plan, and it won’t break your streak. {plan.items.length === plan.out.length && 'You’ve left out every exercise, so do a new check or put one back.'}</p></div></>}</Mast>
     <div className="split"><section>
-      {next ? <button className={`stagebox feature ${hueOf(next.id)}`} onClick={() => onStart(next.id)}><Figure key={next.id} id={likeOf(next.id)} exercise={next.id} label={`Demonstration: ${EXERCISES[next.id].name}`} />
-          <span className="cap line"><span><small>{left.length < items.length ? 'Up next' : 'First up'}</small><strong>{EXERCISES[next.id].name}</strong><span>{doseOf(next.id)}</span></span><Play /></span></button>
-        : items.length ? <Stage hue="ink" className="feature"><Figure spin id="postureFront" muscles={worked(items.map(i => i.id)).muscles} label="A 3D person with the muscles you used today lit up" /><div className="cap"><h2>All {items.length} done</h2><p>You worked your {list(worked(items.map(i => i.id)).names.slice(0, 4))}. Extra sets are optional.</p></div></Stage>
-        : <Stage hue="lilac" className="feature"><Figure id="sideBend" label="A 3D person stretching gently to the side" /><div className="cap"><h2>Let your body catch up</h2><p>Rest is part of the plan, and it won’t break your streak. {plan.items.length === plan.out.length && 'You’ve left out every exercise, so do a new check or put one back.'}</p></div></Stage>}
       {items.length > 0 && <><div className="ticks" role="progressbar" aria-label="Exercises done today" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={items.length - left.length}>{items.map(({ id }) => <i key={id} className={isDone(id, log[id]) ? 'on' : ''} />)}</div>
         <p className="under">{items.length - left.length} of {items.length} done{left.length > 0 && `, about ${minutes(left)} min left`}</p>
         <ul className="exlist">{items.map(({ id }) => <ExerciseRow key={id} id={id} note={note(id)} done={isDone(id, log[id])} />)}</ul></>}

@@ -31,7 +31,7 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
     const base = sceneFor(id, exercise, side, bad), scene = lit.current ? { ...base, muscles: lit.current } : base, yaw = scene.yaw * Math.PI / 180, pitch = scene.pitch ?? PITCH, view = ready() ? fit(sceneFor(id, exercise, side), yaw, pitch) : null
     let raf = 0, seen = true, last = -1
     if (photo && view) {
-      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)); if (S) { el.width = el.height = S; render(ctx, scene, scene.still, view, yaw, pitch, bad) } }
+      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(3, devicePixelRatio || 1)); if (S) { el.width = el.height = S; render(ctx, scene, scene.still, view, yaw, pitch, bad) } }
       const size = new ResizeObserver(shoot); size.observe(el)
       return () => size.disconnect()
     }
@@ -40,7 +40,7 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
       // Nothing is drawn while out of sight, and 30 pictures a second leaves room for the body tracker.
       if (!seen || (resting.current && last > 0) || !el.clientWidth || ms - last < 30) return
       last = ms
-      const S = Math.min(900, Math.round(el.clientWidth * Math.min(2, devicePixelRatio || 1)))
+      const S = Math.min(900, Math.round(el.clientWidth * Math.min(3, devicePixelRatio || 1)))
       if (el.width !== S) el.width = el.height = S
       const sec = !scene.loop ? 0 : still ? scene.still : (ms / 1000) % scene.loop
       if (view) return render(ctx, lit.current ? { ...scene, muscles: lit.current } : scene, sec, view, yaw + turned.current + (still ? 0 : spin ? ms / 2600 : turned.current ? 0 : Math.sin(ms / 2600) * 0.22), pitch, bad)

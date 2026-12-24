@@ -1,15 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Area } from '../analysis/exercises'
 import type { Muscle } from '../figure/shape'
 import type { Scene } from '../figure/scene'
 import { sceneFor } from '../figure/scene'
 import { INFO, type CoachId } from '../workout/moves'
 import { Figure, likeOf } from './Figure'
-
-/** Each body area has its own coloured stage, so a colour always means the same place. */
-export type Hue = 'ink' | 'sky' | 'butter' | 'sage' | 'lilac' | 'clay'
-const HUE: Record<Area, Hue> = { neck: 'lilac', shoulder: 'butter', trunk: 'sage', hip: 'sky', knee: 'clay', ankle: 'lilac' }
-export const hueOf = (id: CoachId): Hue => HUE[INFO[id].areas[0]]
 
 const all = (...m: Muscle[]): Scene['muscles'] => m.map(x => [x, 'both'])
 export const UPPER = all('neck', 'delts', 'chest', 'back', 'sides'), LOWER = all('quads', 'hams', 'glutes', 'calves', 'hipFront'), WHOLE = [...UPPER, ...LOWER]
@@ -20,11 +14,11 @@ export function worked(ids: CoachId[]) {
   return { muscles: all(...seen), names: seen.map(m => NAME[m]) }
 }
 
-/** A coloured, lit space for the 3D person. */
-export const Stage = ({ hue, className = '', children }: { hue: Hue; className?: string; children: ReactNode }) => <section className={`stagebox ${hue} ${className}`}>{children}</section>
+/** The dark top of every tab: it reaches the screen's edges on phones and holds the title, the 3D person and the main button. */
+export const Mast = ({ className = '', children }: { className?: string; children: ReactNode }) => <div className={`mast ${className}`}>{children}</div>
 
 /** An exercise as a poster. The whole poster opens it. */
-export const Poster = ({ id, note }: { id: CoachId; note?: string }) => <a className={`poster ${hueOf(id)}`} href={`#/exercise/${id}`}><Figure still id={likeOf(id)} exercise={id} label="" /><span><b>{INFO[id].name}</b>{note && <small>{note}</small>}</span></a>
+export const Poster = ({ id, note }: { id: CoachId; note?: string }) => <a className="poster" href={`#/exercise/${id}`}><Figure still id={likeOf(id)} exercise={id} label="" /><span><b>{INFO[id].name}</b>{note && <small>{note}</small>}</span></a>
 
 /** The person turning while one area after another lights up, as the check goes through them. */
 export function Scan({ over, label }: { over: Scene['muscles']; label: string }) {

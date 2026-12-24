@@ -14,11 +14,11 @@ export function Welcome({ minutes, onTry, onCheck, onLook }: { minutes: number; 
   return <main className={`welcomes at${at}`}>
     {at < 2 && <button className="skip" onClick={() => to(2)}>Skip</button>}
     <div className="track" ref={track} onScroll={e => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
-      <section className="slide ink"><RepDemo /><div className="say"><h1>A coach that sees every rep</h1><p>Good ones count. For the others, it tells you out loud what to fix.</p></div></section>
-      <section className="slide sky"><Scan over={WHOLE} label="A 3D person turning while different muscles light up" /><div className="say"><h1>Find what’s tight or uneven</h1><p>Move in front of your camera. See how each area does, and get exercises for it.</p></div></section>
-      <section className="slide butter"><Figure id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /><div className="say"><h1>Want to see it work?</h1>
-        <div className="acts"><button className="primary" onClick={leave(onTry)}>Try 8 squats now</button><button onClick={leave(onCheck)}>Check my body, about {minutes} min</button><button className="link" onClick={leave(onLook)}>Look around first</button></div>
-        <p className="small">No account. Your video never leaves your device.</p></div></section>
+      <section className="slide"><RepDemo /><div className="say"><h1>A coach that sees every rep</h1><p>Good ones count. For the others, it tells you out loud what to fix.</p></div></section>
+      <section className="slide"><Scan over={WHOLE} label="A 3D person turning while different muscles light up" /><div className="say"><h1>Find what’s tight or uneven</h1><p>Move in front of your camera. See how each area does, and get exercises for it.</p></div></section>
+      <section className="slide"><Figure id="press" exercise="press" label="A 3D person pressing dumbbells overhead" /><div className="say"><h1>Want to see it work?</h1>
+        <div className="acts"><button className="go" onClick={leave(onTry)}>Try 8 squats now</button><button onClick={leave(onCheck)}>Check my body, about {minutes} min</button><button className="link" onClick={leave(onLook)}>Look around first</button></div>
+        <p className="small">No account. Video stays on your device.</p></div></section>
     </div>
     <div className="dots">{[0, 1, 2].map(i => <button key={i} aria-label={`Page ${i + 1} of 3`} aria-current={i === at ? 'step' : undefined} onClick={() => to(i)} />)}{at < 2 && <button className="next" onClick={() => to(at + 1)}>Next</button>}</div>
   </main>

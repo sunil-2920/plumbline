@@ -4,7 +4,7 @@ import { INFO, type CoachId } from '../workout/moves'
 import { TRACKED, type Visit } from './history'
 import { NATIVE } from './native'
 import { Figure } from './Figure'
-import { Stage, worked } from './Stage'
+import { Mast, worked } from './Stage'
 import { Calendar, list, workoutDays } from './Today'
 
 const plural = (n: number, what: string) => `${n} ${what}${n === 1 ? '' : 's'}`
@@ -19,9 +19,9 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
   })
   const moved = rows.filter(r => Math.abs(r.b - r.a) >= 5).sort((x, y) => (y.b - y.a) * y.t.better - (x.b - x.a) * x.t.better)
   const week = Array.from({ length: 7 }, (_, i) => shift(today, -i)), ids = new Set<CoachId>([...week.flatMap(d => doneOn(days, d)), ...sessions().filter(x => week.includes(dayOf(new Date(x.date)))).flatMap(x => x.sets.map(y => y.move))]), used = worked([...ids])
-  return <main className="page"><h1>Progress</h1>
-    <Stage hue="ink" className="feature map"><Figure spin id="postureFront" muscles={used.muscles} label={ids.size ? `A 3D person with these areas lit up: ${list(used.names)}` : 'A 3D person with no areas lit up yet'} />
-      <div className="cap"><h2>{ids.size ? `${used.names.length} area${used.names.length === 1 ? '' : 's'} in 7 days` : 'Light up your body'}</h2><p>{ids.size ? `${list(used.names).replace(/^./, c => c.toUpperCase())}.` : 'Every exercise you finish lights up the areas it works. They fade after seven days.'}</p>{!ids.size && <a className="btn" href="#/exercises">Pick an exercise</a>}</div></Stage>
+  return <main className="page">
+    <Mast><h1 className="head">Progress</h1><Figure spin id="postureFront" muscles={used.muscles} label={ids.size ? `A 3D person with these areas lit up: ${list(used.names)}` : 'A 3D person with no areas lit up yet'} />
+      <div className="cap"><h2>{ids.size ? `${used.names.length} area${used.names.length === 1 ? '' : 's'} in 7 days` : 'Light up your body'}</h2><p>{ids.size ? `${list(used.names).replace(/^./, c => c.toUpperCase())}.` : 'Every exercise you finish lights up the areas it works. They fade after seven days.'}</p>{!ids.size && <a className="btn" href="#/exercises">Pick an exercise</a>}</div></Mast>
     <dl className="stats"><div><dd>{s.now}</dd><dt>day streak</dt></div><div><dd>{s.best}</dd><dt>best streak</dt></div><div><dd>{active}</dd><dt>active day{active === 1 ? '' : 's'}</dt></div><div><dd>{past.length}</dd><dt>body check{past.length === 1 ? '' : 's'}</dt></div></dl>
     <div className="halves">
       <section className="tile"><h2>Last four weeks</h2><Calendar weeks={4} mark={mark} today={today} />
