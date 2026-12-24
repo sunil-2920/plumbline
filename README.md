@@ -41,6 +41,10 @@ Limits come from the real tracker on a drawn figure with drawn dumbbells, not fr
 ## What counts
 Only good repetitions count, and a hold's timer only runs while the form is good. A repetition with any fault in `src/coach/coach.ts` is named and not counted, unless the fault is `soft` (lowering too fast is only a reminder). Limits leave a margin above what good form reads with the real tracker, so nobody needs exact angles. `coach.test.ts` plays every exercise against every other movement and checks that none of them count.
 
+## Trying to cheat the coach
+`src/coach/attack.ts` holds people doing each exercise wrongly (lying down in a plank, kneeling in a squat, only moving the arms in a push-up), filmed from four camera positions with real perspective. `attack.test.ts` checks that none of it counts, and that normal differences in good form still do. When someone finds a new way to fool the coach, add it there first.
+Known gaps: from the side the app cannot tell which leg is in front, and a shrug in the neck stretch has only been tested on simulated points, not with the real tracker.
+
 ## The 3D person
 `src/figure/` draws the demonstrations with plain WebGL and no extra library. `shape.ts` models the body once from simple solids, `pose.ts` bends it using the 3D points from `src/sim/body.ts`, `scene.ts` holds each exercise's angle, props, muscles and usual mistake, and `render.ts` draws it. All figures share one WebGL picture. Browsers without WebGL get the stick figure.
 
