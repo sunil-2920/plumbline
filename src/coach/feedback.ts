@@ -9,7 +9,7 @@ export interface ReportedSet { side: string; sum: SetSummary; trace: Trace }
 /** Plain text, so people can read all of it before they send it. */
 export function feedback({ name, what, note, sets, device, version }: { name: string; what: Wrong; note: string; sets: ReportedSet[]; device: string; version: string }): string {
   const own = note.trim()
-  return [`Plumbline: ${what.toLowerCase()}`, `Exercise: ${name}`, ...(own ? [`What happened: ${own}`] : []),
+  return [`Everform: ${what.toLowerCase()}`, `Exercise: ${name}`, ...(own ? [`What happened: ${own}`] : []),
     ...sets.flatMap(({ side, sum, trace }) => {
       const u = sum.mode === 'hold' ? ' s' : ''
       return ['', `Set${side && `, ${side} side`}: ${sum.done}${u} counted, ${sum.missed}${u} not counted, target ${sum.target}${u}, ${trace.seconds} s long`,

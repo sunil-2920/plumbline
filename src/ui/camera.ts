@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PoseSource, TrackerMode } from '../pose/types'
 import { HEALTHY, STIFF } from '../sim/body'
+import { NATIVE, native } from './native'
 
 const simParam = new URLSearchParams(location.search).get('sim')
 /** ?sim=stiff or ?sim=healthy plays a made-up body, so the app can be tried without a camera. */
@@ -26,7 +27,7 @@ export function drawTracked(ctx: CanvasRenderingContext2D, s: PoseSource | null,
 
 function cameraError(e: unknown) {
   const n = e instanceof DOMException ? e.name : ''
-  if (n === 'NotAllowedError') return 'Camera access is blocked. Allow the camera for this page in your browser settings, then try again.'
+  if (n === 'NotAllowedError') return NATIVE ? 'Camera access is blocked. Allow the camera for Everform in your phone’s settings, then try again.' : 'Camera access is blocked. Allow the camera for this page in your browser settings, then try again.'
   if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No camera was found on this device.'
   if (n === 'NotReadableError') return 'Another app is using the camera. Close it, then try again.'
   if (!window.isSecureContext) return 'Phones only allow the camera over https. Open the https address instead.'
@@ -70,8 +71,9 @@ export function useCamera() {
   useEffect(() => {
     // Keep a phone's screen awake while the person is standing back from it.
     let lock: WakeLockSentinel | undefined, gone = false
+    void native?.awake({ on: true })
     navigator.wakeLock?.request('screen').then(l => { if (gone) void l.release(); else lock = l }).catch(() => {})
-    return () => { gone = true; void lock?.release(); source.current?.close(); source.current = null }
+    return () => { gone = true; void lock?.release(); void native?.awake({ on: false }); source.current?.close(); source.current = null }
   }, [])
 
   const retry = useCallback(() => setTries(n => n + 1), [])

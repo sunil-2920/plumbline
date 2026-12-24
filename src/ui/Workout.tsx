@@ -53,7 +53,7 @@ export function Workout({ running, onStart, onStop }: { running: boolean; onStar
     <ul><li>Warm up for 5 minutes, and do a light set first.</li><li>Pick a weight you could lift 2 or 3 more times than your target.</li><li>For heavy lifts use safety bars or a spotter. This app can’t catch a bar or tell you a lift is safe.</li><li>Set the camera 2 to 3 metres away with only you in the picture.</li></ul>
     <button className="primary go" disabled={!picked.length} onClick={onStart}>{SIM ? 'Start simulation' : 'Turn on camera and start'}{picked.length ? `, about ${minutes} min` : ''}</button>
     {log.length > 0 && <><h2>Your log</h2>{[...log].reverse().slice(0, 20).map(s => <details key={s.date} className="past"><summary>{day(s.date)}, {s.sets.length} set{s.sets.length > 1 ? 's' : ''}</summary><Table sets={s.sets} />
-      <button onClick={() => { if (confirm('Delete this workout from your log?')) setLog(removeSession(s.date)) }}>Delete</button></details>)}<p className="quiet">Your log stays in this browser on this device.</p></>}
+      <button onClick={() => { if (confirm('Delete this workout from your log?')) setLog(removeSession(s.date)) }}>Delete</button></details>)}<p className="quiet">Your log stays on this device.</p></>}
   </main></Shell>
 }
 

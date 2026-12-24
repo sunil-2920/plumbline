@@ -33,11 +33,11 @@ function Try() {
 }
 
 const ASK: [string, string][] = [
-  ['Is my video recorded or sent anywhere?', 'No. Your device analyses the picture as it arrives and then drops it. Your results stay in your browser.'],
+  ['Is my video recorded or sent anywhere?', 'No. Your device analyses the picture as it arrives and then drops it. Your results stay on your device.'],
   ['What do I need?', 'A phone or laptop with a camera, 2 to 3 metres of space and good light. A chair helps for some checks. You don’t need any gym equipment to start.'],
   ['Does it replace a physiotherapist?', 'No. It shows movement patterns, not a diagnosis. If you have pain, numbness, weakness or a recent injury, see a professional first.'],
   ['How strict is the coach?', 'A repetition with poor form isn’t counted, and it tells you why. You don’t need perfect angles, because each limit leaves room for different bodies.'],
-  ['What does it cost?', 'Nothing. There’s no account and nothing to install.'],
+  ['What does it cost?', 'Nothing. You don’t need an account either.'],
 ]
 
 export function Landing({ returning }: { returning: boolean }) {
@@ -46,7 +46,7 @@ export function Landing({ returning }: { returning: boolean }) {
   return <div className="land">
     <section className="hero"><header className="landtop"><Brand to="#/about" /><nav aria-label="On this page"><button onClick={() => jump('how')}>How it works</button><button onClick={() => jump('checks')}>What it checks</button><button onClick={() => jump('questions')}>Questions</button></nav><a className="btn quietbtn" href="#/today">Open the app</a></header>
       <div className="herogrid"><div className="pitch"><h1>See how your body moves. Then move better.</h1>
-        <p>Stand in front of your camera. Plumbline measures how you move, builds your daily plan, and corrects your form while you train.</p>
+        <p>Stand in front of your camera. Everform measures how you move, builds your daily plan, and corrects your form while you train.</p>
         <p className="cta"><a className="btn hot-btn" href={open}>{returning ? 'Go to today’s plan' : 'Check how I move'}</a><a className="btn" href="#/exercises">Try one exercise</a></p>
         <p className="small">Free, with no account. Your video never leaves your device.</p></div>
         <HeroDemo /></div></section>
@@ -69,6 +69,6 @@ export function Landing({ returning }: { returning: boolean }) {
     <section className="band white" id="questions"><h2>Questions</h2><div className="faq">{ASK.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div></section>
 
     <section className="band last"><h2>Your first check starts with standing still</h2><p className="cta"><a className="btn hot-btn" href={open}>{returning ? 'Go to today’s plan' : 'Check how I move'}</a></p></section>
-    <footer className="foot"><Brand to="#/about" /><p>Movement and fitness guidance, not medical advice. Stop if anything hurts.</p></footer>
+    <footer className="foot"><Brand to="#/about" /><p>Movement and fitness guidance, not medical advice. Stop if anything hurts. <a href="privacy.html">Privacy</a></p></footer>
   </div>
 }

@@ -19,11 +19,12 @@ import { Live } from './Live'
 import { Progress } from './Progress'
 import { ReportView } from './ReportView'
 import { Shell } from './Shell'
+import { NATIVE } from './native'
 import { NoPlan, Today } from './Today'
 import { Workout } from './Workout'
 
 const FLAGS = ['Chest pain, or dizziness or fainting', 'Surgery, a fracture or a serious injury in the last 3 months', 'New numbness, tingling or weakness in an arm or leg', 'New loss of bladder or bowel control', 'Severe pain, or pain that wakes you at night', 'A doctor has told me not to exercise']
-const PAGES = { about: 'Plumbline: see how your body moves', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout' }
+const PAGES = { about: 'Everform: good form, every rep', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout' }
 type Page = keyof typeof PAGES
 const isPage = (p: string): p is Page => Object.hasOwn(PAGES, p)
 const isExercise = (x?: string): x is CoachId => !!x && Object.hasOwn(INFO, x)
@@ -44,13 +45,13 @@ export function App() {
   const [days, setDays] = useState<Days>(() => (SIM ? {} : loadDays()))
   const [past, setPast] = useState(visits)
   const [returning] = useState(() => programmes.length > 0 || past.length > 0 || sessions().length > 0 || Object.keys(days).length > 0)
-  const { page, arg, go } = useRoute(returning ? 'today' : 'about')
+  const { page, arg, go } = useRoute(returning || NATIVE ? 'today' : 'about')
   const [flags, setFlags] = useState<string[]>([]), [unsteady, setUnsteady] = useState(() => programmes.at(-1)?.unsteady ?? false)
   const [safe, setSafe] = useState(false), wanted = useRef<((unsteady: boolean) => void) | null>(null)
   const [picked, setPicked] = useState<string[]>(GROUPS.map(g => g.name))
   const [run, setRun] = useState<CheckId[]>([]), [results, setResults] = useState<CheckResult[]>([]), [redo, setRedo] = useState(false)
   const [before, setBefore] = useState<Visit>()
-  useEffect(() => { document.title = page === 'about' ? PAGES.about : `${page === 'exercise' && isExercise(arg) ? INFO[arg].name : PAGES[page]} | Plumbline` }, [page, arg])
+  useEffect(() => { document.title = page === 'about' ? PAGES.about : `${page === 'exercise' && isExercise(arg) ? INFO[arg].name : PAGES[page]} | Everform` }, [page, arg])
 
   /** The safety questions come once per visit, right before the first movement. */
   const guard = (start: (unsteady: boolean) => void) => { if (safe) start(unsteady); else { wanted.current = start; go('safety') } }

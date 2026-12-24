@@ -7,7 +7,7 @@ const TABS: { id: Tab; name: string; icon: ReactNode }[] = [
   { id: 'train', name: 'Train', icon: <path d="M8 12h8M5.5 7v10M8 5.5v13M16 5.5v13M18.5 7v10M3 10v4M21 10v4" /> },
   { id: 'progress', name: 'Progress', icon: <path d="M4 20V4M4 20h16M8 15l3.5-4 3 2.5L20 7" /> },
 ]
-export const Brand = ({ to }: { to: string }) => <a className="brand" href={to}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="32" height="32" />Plumbline</a>
+export const Brand = ({ to }: { to: string }) => <a className="brand" href={to}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="32" height="32" />Everform</a>
 
 /** The app's frame: tabs along the bottom on phones, along the top on laptops. */
 export function Shell({ tab, children }: { tab: Tab; children: ReactNode }) {

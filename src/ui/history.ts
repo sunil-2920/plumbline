@@ -1,4 +1,5 @@
 export interface Visit { date: string; numbers: Record<string, number> }
+/** Saved data keeps the app's first name, Plumbline, so that renaming it lost nobody's results. */
 const KEY = 'plumbline.history'
 export function visits(): Visit[] { try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v : [] } catch { return [] } }
 export function saveVisits(v: Visit[]) { try { localStorage.setItem(KEY, JSON.stringify(v.slice(-20))) } catch { /* private browsing: results still show, they just aren't kept */ } }

@@ -2,3 +2,12 @@ node_modules
 dist
 public/wasm
 .claude
+
+# Signing keys never belong in a public repository
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+keystore.properties
+android/local.properties
+store/out
