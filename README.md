@@ -51,5 +51,8 @@ Known gaps: from the side the app cannot tell which leg is in front, and a shrug
 ## Phones
 The tracker works on a 640-pixel upright copy of each camera picture. When a device needs over 45 ms a picture, the screen shows that same picture, so the lines stay on the body. The panel shows the speed and offers mode B, which runs the tracker on the main processor instead of the graphics chip.
 
+## Mistake reports
+After every set, "That was wrong" writes a plain-text report (`src/coach/feedback.ts`): what the person says went wrong, the counts, what the app said and when, tracking speed and device. It holds no pictures or body positions. The app sends nothing itself: the person shares or copies the text.
+
 ## The daily plan
 `src/plan/daily.ts` holds the rules. A report's plan, or a general starter, becomes the daily plan. Exercises marked "3 days a week" fall on days 1, 3 and 5 of each week; the rest are daily. Any 2 exercises, or a logged workout, make a day count. Rest days never break a streak, and one missed day in seven is forgiven. Anything that hurts is left out until the person puts it back. Everything stays in the browser.

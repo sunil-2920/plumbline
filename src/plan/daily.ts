@@ -1,12 +1,14 @@
 import { EXERCISES, type ExerciseId } from '../analysis/exercises'
 import { COACHED, isCoached } from '../coach/coach'
+import type { Session } from '../workout/log'
+import { INFO, type CoachId } from '../workout/moves'
 
 export interface Item { id: ExerciseId; why: string }
 /** A plan and the day it began. Older ones are kept so that past days are judged by the plan of that time. */
 export interface Programme { from: string; items: Item[]; /** Left out because it hurt, or by choice. */ out: ExerciseId[]; unsteady: boolean }
 /** One exercise on one day. `left` and `right` count sets; exercises without sides only use `left`. */
 export interface Done { left: number; right: number; good: number; bad: number; ticked?: boolean }
-export type Days = Record<string, Partial<Record<ExerciseId, Done>>>
+export type Days = Record<string, Partial<Record<CoachId, Done>>>
 
 /** Exercises that keep a streak going on a normal day. Small enough for a bad day. */
 export const KEEP = 2
@@ -18,6 +20,7 @@ const PLANS = 'plumbline.daily', DAYS = 'plumbline.days'
 const read = (k: string): unknown => { try { return JSON.parse(localStorage.getItem(k) ?? 'null') } catch { return null } }
 const write = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private browsing: it lasts until the page closes */ } }
 const real = (id: unknown): id is ExerciseId => typeof id === 'string' && Object.hasOwn(EXERCISES, id)
+const known = (id: string): id is CoachId => Object.hasOwn(INFO, id)
 export function loadProgrammes(): Programme[] {
   const v = read(PLANS)
   if (!Array.isArray(v)) return []
@@ -42,7 +45,7 @@ export function begin(all: Programme[], items: Item[], today: string, unsteady: 
 export const planOn = (all: Programme[], day: string) => all.filter(p => p.from <= day).at(-1)
 export const leaveOut = (all: Programme[], id: ExerciseId, out: boolean) => all.map((p, i) => (i < all.length - 1 ? p : { ...p, out: out ? [...new Set([...p.out, id])] : p.out.filter(x => x !== id) }))
 
-export const setsOf = (id: ExerciseId) => Number(/^(\d+) (?:sets|holds)/.exec(EXERCISES[id].dose)?.[1] ?? 1)
+export const setsOf = (id: CoachId) => Number(/^(\d+) (?:sets|holds)/.exec(INFO[id].dose)?.[1] ?? 1)
 const everyDay = (id: ExerciseId) => /daily/.test(EXERCISES[id].dose)
 /** What is due on a day. Strength and control work falls on days 1, 3 and 5 of each week of the plan, with rest between. */
 export function due(all: Programme[], day: string): Item[] {
@@ -64,8 +67,9 @@ export function minutes(items: Item[]) {
 
 const none = (): Done => ({ left: 0, right: 0, good: 0, bad: 0 })
 /** Adds a coached set. Trying counts, even with form to fix, but barely starting does not. */
-export function addSet(days: Days, day: string, id: ExerciseId, side: 'L' | 'R', set: { done: number; missed: number; target: number }): Days {
-  if ((set.done + set.missed) * 2 < set.target) return days
+const tried = (set: { done: number; missed: number; target: number }) => (set.done + set.missed) * 2 >= set.target
+export function addSet(days: Days, day: string, id: CoachId, side: 'L' | 'R', set: { done: number; missed: number; target: number }): Days {
+  if (!tried(set)) return days
   const d = { ...none(), ...days[day]?.[id] }, k = side === 'R' ? 'right' : 'left'
   return { ...days, [day]: { ...days[day], [id]: { ...d, [k]: d[k] + 1, good: d.good + set.done, bad: d.bad + set.missed } } }
 }
@@ -74,9 +78,9 @@ export function tick(days: Days, day: string, id: ExerciseId): Days {
   return { ...days, [day]: { ...days[day], [id]: { ...d, ticked: !d.ticked } } }
 }
 /** Whole sets done: with two sides, both must be done. */
-export const setsDone = (id: ExerciseId, d?: Done) => (!d ? 0 : d.ticked ? setsOf(id) : isCoached(id) && COACHED[id]!.sides ? Math.min(d.left, d.right) : d.left)
-export const isDone = (id: ExerciseId, d?: Done) => setsDone(id, d) > 0
-export const doneOn = (days: Days, day: string) => (Object.keys(days[day] ?? {}) as ExerciseId[]).filter(id => real(id) && isDone(id, days[day][id]))
+export const setsDone = (id: CoachId, d?: Done) => (!d ? 0 : d.ticked ? setsOf(id) : isCoached(id) && COACHED[id]!.sides ? Math.min(d.left, d.right) : d.left)
+export const isDone = (id: CoachId, d?: Done) => setsDone(id, d) > 0
+export const doneOn = (days: Days, day: string) => (Object.keys(days[day] ?? {}) as CoachId[]).filter(id => known(id) && isDone(id, days[day][id]))
 
 export type Mark = 'done' | 'rest' | 'missed' | 'open' | 'before'
 /** How a day went. `workouts` holds the days with a logged workout, which count as well. */
@@ -103,12 +107,22 @@ export function streak(all: Programme[], days: Days, workouts: Set<string>, toda
   return { now, best, used: now > 0 && !!free && between(free, today) < 7 }
 }
 
-/** Good-form share on the first and latest day of each coached exercise. */
-export function formChange(days: Days) {
-  const seen = new Map<ExerciseId, { day: string; share: number }[]>()
-  for (const day of Object.keys(days).sort()) for (const id of Object.keys(days[day]) as ExerciseId[]) {
-    const d = days[day][id]!
-    if (real(id) && d.good + d.bad > 0) seen.set(id, [...(seen.get(id) ?? []), { day, share: Math.round(100 * d.good / (d.good + d.bad)) }])
+/** Good-form share on the first and latest day of each coached exercise, from the daily plan, single exercises and workouts together. */
+export function formChange(days: Days, workouts: Session[] = []) {
+  const sums = new Map<CoachId, Map<string, { good: number; bad: number }>>()
+  const add = (id: string, day: string, good: number, bad: number) => {
+    if (!known(id) || !(good + bad > 0)) return
+    const mine = sums.get(id) ?? new Map(), o = mine.get(day) ?? { good: 0, bad: 0 }
+    sums.set(id, mine.set(day, { good: o.good + good, bad: o.bad + bad }))
   }
-  return [...seen].map(([id, s]) => ({ id, times: s.length, first: s[0], last: s.at(-1)! }))
+  for (const day of Object.keys(days)) for (const [id, d] of Object.entries(days[day])) add(id, day, d.good, d.bad)
+  for (const w of workouts) for (const s of w.sets) {
+    // Early logs counted every repetition in `done` and the good ones in `clean`. Without either number, form is unknown.
+    const good = s.clean ?? s.done, missed = s.missed ?? (s.clean === undefined ? undefined : s.done - s.clean)
+    if (missed !== undefined && tried({ done: good, missed, target: s.target })) add(s.move, dayOf(new Date(w.date)), good, missed)
+  }
+  return [...sums].map(([id, m]) => {
+    const s = [...m].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, d]) => ({ day, share: Math.round(100 * d.good / (d.good + d.bad)) }))
+    return { id, times: s.length, first: s[0], last: s.at(-1)! }
+  })
 }

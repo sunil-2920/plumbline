@@ -37,6 +37,15 @@ describe('recording', () => {
     expect(addSet({}, D0, 'gobletSquat', 'L', { done: 1, missed: 1, target: 8 })).toEqual({})
     expect(doneOn(tick(tick({}, D0, 'clamshell'), D0, 'clamshell'), D0)).toEqual([])
   })
+  it('puts workouts, single exercises and the plan together', () => {
+    const at = (day: string) => new Date(`${day}T10:00`).toISOString(), set = (o: object) => ({ move: 'squat' as const, done: 8, target: 8, weight: 0, unit: 'kg' as const, ...o })
+    const d = addSet({}, D0, 'squat', 'L', { done: 2, missed: 6, target: 8 }), later = shift(D0, 3)
+    expect(formChange(d, [{ date: at(D0), sets: [set({ done: 6, missed: 2 })] }, { date: at(later), sets: [set({ done: 6, missed: 0 }), set({ done: 1, missed: 1 }), set({ move: 'plank', done: 30, target: 30, missed: 0 })] }]))
+      .toEqual([{ id: 'squat', times: 2, first: { day: D0, share: 50 }, last: { day: later, share: 100 } }, { id: 'plank', times: 1, first: { day: later, share: 100 }, last: { day: later, share: 100 } }])
+    expect(formChange({}, [{ date: at(D0), sets: [set({ clean: 6 })] }])[0].first.share).toBe(75)
+    expect(formChange({}, [{ date: at(D0), sets: [set({})] }])).toEqual([])
+    expect(doneOn(d, D0)).toEqual(['squat'])
+  })
   it('shows how form changed', () => {
     const d = addSet(addSet({}, D0, 'gobletSquat', 'L', { done: 4, missed: 4, target: 8 }), shift(D0, 2), 'gobletSquat', 'L', { done: 8, missed: 0, target: 8 })
     expect(formChange(d)[0]).toMatchObject({ id: 'gobletSquat', times: 2, first: { share: 50 }, last: { share: 100 } })

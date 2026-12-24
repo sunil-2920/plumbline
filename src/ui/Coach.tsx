@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { INFO, type CoachId } from '../workout/moves'
 import { CheckRunner, type Status } from '../analysis/runner'
 import { COACHED, makeCoach, type SetSummary } from '../coach/coach'
+import { tracer, type Trace } from '../coach/feedback'
 import { simulateExercise } from '../coach/sim'
 import { drawBody, LIVE_STYLE } from '../pose/draw'
 import { FrameSmoother } from '../pose/oneEuro'
@@ -11,6 +12,7 @@ import { drawTracked, SIM, useCamera } from './camera'
 import { Figure } from './Figure'
 import { Tracker } from './Tracker'
 import { Voice } from './voice'
+import { WrongReport } from './WrongReport'
 
 export interface StageSet { id: CoachId; side: Side; target?: number; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
 
@@ -18,7 +20,7 @@ export interface StageSet { id: CoachId; side: Side; target?: number; /** Millis
  * Plays one set on camera: counts, corrects out loud, then calls onEnd. Whatever is passed as `overlay` covers the picture
  * between sets. The camera stays on throughout. Change `turn` to start the next set.
  */
-export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExit }: { set: StageSet; turn: number; step: string; overlay?: ReactNode; voice: { current: Voice }; hurt: (back: () => void) => ReactNode; onEnd: (s: SetSummary) => void; onExit: () => void }) {
+export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExit }: { set: StageSet; turn: number; step: string; overlay?: ReactNode; voice: { current: Voice }; hurt: (back: () => void) => ReactNode; onEnd: (s: SetSummary, trace: Trace) => void; onExit: () => void }) {
   const { id, side, target, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
   const canvas = useRef<HTMLCanvasElement>(null), stopEarly = useRef<() => void>(() => {}), ended = useRef(onEnd)
   ended.current = onEnd
@@ -33,7 +35,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
 
   useEffect(() => {
     if (!ready || paused || review) return
-    const coach = makeCoach(id, side, target), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current
+    const coach = makeCoach(id, side, target), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current, trace = tracer()
     const cv = canvas.current!, ctx = cv.getContext('2d')!
     let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, wide: boolean | null = null, failed = 0, corrected = -Infinity
     const t0 = performance.now()
@@ -41,7 +43,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     const end = () => {
       cancelAnimationFrame(raf)
       setStatus(null)
-      ended.current(coach.summary())
+      ended.current(coach.summary(), trace.done(SIM ? 'simulated' : (source.current?.mode ?? mode) === 'GPU' ? 'A' : 'B', `${cv.width}x${cv.height}`))
     }
     stopEarly.current = end
 
@@ -62,6 +64,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
       }
       const f = raw && smooth.next(run.prepare(raw)), s = run.update(t, f)
       if (s.phase === 'record' && !go) go = t + 600
+      trace.add(t, s.phase === 'record', !!f, s.phase === 'record' || s.phase === 'done' ? s.say ?? (s.ok ? undefined : s.message) : s.phase === 'setup' && !s.ok ? s.message : undefined)
       const w = SIM ? 1280 : el.videoWidth, h = SIM ? 720 : el.videoHeight
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h }
       ctx.clearRect(0, 0, w, h)
@@ -84,7 +87,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [ready, paused, review, id, side, target, intro, say, turn, attempt, user, like, video, source, fail, voice])
+  }, [ready, paused, review, id, side, target, intro, say, turn, attempt, user, like, video, source, fail, voice, mode])
 
   const pause = (why: 'pause' | 'hurt') => { voice.current.stop(); setPaused(why) }
   return <div className={`live ${review ? 'reviewing' : ''}`}>
@@ -127,11 +130,11 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
 export function Coach({ id, unsteady, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; onExit: () => void; /** After every set. */ onSet?: (side: Side, sum: SetSummary) => void; onHurt?: () => void }) {
   const spec = COACHED[id]!, total = spec.sides ? 2 : 1, voice = useRef(new Voice())
   const [turn, setTurn] = useState(0) // counts up through left, right, left, right
-  const [sets, setSets] = useState<DoneSet[]>([])
+  const [sets, setSets] = useState<(DoneSet & { trace: Trace })[]>([])
   const [review, setReview] = useState(false)
   const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : ''
-  const end = (sum: SetSummary) => {
-    setSets(old => [...old, { side: sideName, sum }]); onSet?.(side, sum)
+  const end = (sum: SetSummary, trace: Trace) => {
+    setSets(old => [...old, { side: sideName, sum, trace }]); onSet?.(side, sum)
     if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
     voice.current.say(!sum.done && !sum.missed ? 'I couldn’t see enough that time.' : sum.tips[0] ? `Set finished. ${sum.tips[0].tip}` : 'Set finished. Good form.')
     setReview(true)
@@ -142,5 +145,6 @@ export function Coach({ id, unsteady, onExit, onSet, onHurt }: { id: CoachId; un
     hurt={back => <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
       <button className="primary" onClick={() => { onHurt?.(); onExit() }}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
     overlay={review && <><SetReview name={INFO[id].name} sets={sets} blind={spec.blind} />
+      <WrongReport name={INFO[id].name} sets={sets.slice(-total)} />
       <div className="row"><button className="primary" onClick={() => { setTurn(turn + 1); setReview(false) }}>Do another set</button><button onClick={onExit}>Finish</button></div></>} />
 }

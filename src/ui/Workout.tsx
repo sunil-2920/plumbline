@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { COACHED, type SetSummary } from '../coach/coach'
+import type { Trace } from '../coach/feedback'
 import { advice, clamp, IDS, lastTime, loadPlan, removeSession, savePlan, saveSession, sessions, setText, type Choice, type LoggedSet, type Plan, type Session } from '../workout/log'
 import { MOVES, type MoveId } from '../workout/moves'
 import { SIM } from './camera'
@@ -9,6 +10,7 @@ import { ExerciseSteps } from './ExerciseSteps'
 import { TrainTabs } from './Library'
 import { Shell } from './Shell'
 import { Voice } from './voice'
+import { WrongReport } from './WrongReport'
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
 const of = (id: MoveId, n: number) => `${n}${MOVES[id].unit === 's' ? ' s' : n === 1 ? ' rep' : ' reps'}`
@@ -62,26 +64,28 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
   const [queue, setQueue] = useState(() => order.flatMap(id => Array.from({ length: plan.moves[id].sets }, (_, i) => ({ id, n: i + 1 }))))
   const [turn, setTurn] = useState(0)
   const [done, setDone] = useState<LoggedSet[]>([])
-  const [last, setLast] = useState<{ sum: SetSummary; at: number | null } | null>(null) // set while resting; `at` is where it sits in the log
+  const [last, setLast] = useState<{ sum: SetSummary; trace: Trace; at: number | null } | null>(null) // set while resting; `at` is where it sits in the log
+  const [held, setHeld] = useState(false) // the rest waits while a report is written
   const [until, setUntil] = useState(0), [left, setLeft] = useState(0)
   const [weights, setWeights] = useState(() => Object.fromEntries(IDS.map(id => [id, plan.moves[id].weight])) as Record<MoveId, number>)
   const voice = useRef(new Voice()), date = useRef(new Date().toISOString()), warned = useRef(false)
   const now = queue[turn], m = MOVES[now.id], next = queue[turn + 1], resting = !!last
 
   const keep = (sets: LoggedSet[]) => { setDone(sets); if (!SIM && sets.length) saveSession({ date: date.current, sets }) }
-  const start = () => { setLast(null); setTurn(turn + 1) }
-  const rest = (sum: SetSummary) => {
+  const hold = (on: boolean) => { setHeld(on); if (!on) setUntil(Date.now() + left * 1000) }
+  const start = () => { setHeld(false); setLast(null); setTurn(turn + 1) }
+  const rest = (sum: SetSummary, trace: Trace) => {
     const at = sum.done || sum.missed ? done.length : null
     const sets = sum.done || sum.missed ? [...done, { move: now.id, done: sum.done, target: sum.target, missed: sum.missed, weight: m.weighted ? weights[now.id] : 0, unit: plan.unit }] : done
     keep(sets)
     const tip = !sum.done && !sum.missed ? 'I couldn’t see that set.' : sum.tips[0] ? sum.tips[0].tip : 'Good form.'
     if (!next) voice.current.say(`${sum.done ? `${of(now.id, sum.done).replace(' s', ' seconds')}. ` : ''}${tip} That was the last set.`)
     else { voice.current.say(`${sum.done ? `${sum.done}. ` : ''}${tip} Rest for ${plan.rest} seconds.`); warned.current = false; setLeft(plan.rest); setUntil(Date.now() + plan.rest * 1000) }
-    setLast({ sum, at })
+    setLast({ sum, trace, at })
   }
   const begin = useRef(start); begin.current = start
   useEffect(() => {
-    if (!resting || !next) return
+    if (!resting || !next || held) return
     const t = setInterval(() => {
       const l = Math.ceil((until - Date.now()) / 1000)
       setLeft(Math.max(0, l))
@@ -89,7 +93,7 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
       if (l <= 0) { clearInterval(t); begin.current() }
     }, 200)
     return () => clearInterval(t)
-  }, [resting, next, until])
+  }, [resting, next, until, held])
 
   const fix = (c: Partial<LoggedSet>) => { if (last?.at != null) keep(done.map((s, i) => (i === last.at ? { ...s, ...c } : s))) }
   const drop = () => { // leave out what hurts, carry on with the rest
@@ -109,6 +113,7 @@ function Running({ plan, order, onWeight, onDone }: { onWeight: (id: MoveId, w: 
       {last.sum.easier && <p className="notice"><b>Consider making it easier.</b> {last.sum.easier}</p>}
       {mine && <div className="row"><Stepper label="Counted" value={mine.done} step={1} min={0} max={300} unit={m.unit === 's' ? ' s' : ''} onChange={v => fix({ done: v })} />
         {m.weighted && <Stepper label="Weight used" value={mine.weight} step={plan.unit === 'kg' ? 1 : 2.5} min={0} max={500} unit={` ${plan.unit}`} onChange={v => { fix({ weight: v }); setWeights({ ...weights, [now.id]: v }); onWeight(now.id, v) }} />}</div>}
+      <WrongReport key={turn} name={m.name} sets={[{ side: '', sum: last.sum, trace: last.trace }]} onOpen={hold} />
       {next && <p><b>Next:</b> {MOVES[next.id].name}, set {next.n}, {of(next.id, plan.moves[next.id].target)}{MOVES[next.id].weighted && weights[next.id] ? ` at ${weights[next.id]} ${plan.unit}` : ''}</p>}
       <div className="row">{next ? <><button className="primary" onClick={start}>Start next set now</button><button onClick={() => { warned.current = false; setUntil(until + 30000); setLeft(left + 30) }}>Add 30 s</button><button onClick={() => onDone(done)}>End workout</button></> : <button className="primary" onClick={() => onDone(done)}>See summary</button>}</div></>} />
 }

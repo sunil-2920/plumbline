@@ -6,7 +6,7 @@ import type { CheckResult } from '../analysis/runner'
 import { isCoached } from '../coach/coach'
 import { addSet, begin, clearDaily, dayOf, isDone, leaveOut, loadDays, loadProgrammes, ONE_LEG, planOn, saveDays, saveProgrammes, STARTER, tick, type Days, type Item, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
-import { INFO, MOVES, type CoachId } from '../workout/moves'
+import { INFO, type CoachId } from '../workout/moves'
 import { SIM } from './camera'
 import { CheckPage, idsFor } from './CheckPage'
 import { Coach } from './Coach'
@@ -43,7 +43,7 @@ export function App() {
   const [programmes, setProgrammes] = useState<Programme[]>(() => (SIM ? [] : loadProgrammes()))
   const [days, setDays] = useState<Days>(() => (SIM ? {} : loadDays()))
   const [past, setPast] = useState(visits)
-  const [returning] = useState(() => programmes.length > 0 || past.length > 0 || sessions().length > 0)
+  const [returning] = useState(() => programmes.length > 0 || past.length > 0 || sessions().length > 0 || Object.keys(days).length > 0)
   const { page, arg, go } = useRoute(returning ? 'today' : 'about')
   const [flags, setFlags] = useState<string[]>([]), [unsteady, setUnsteady] = useState(() => programmes.at(-1)?.unsteady ?? false)
   const [safe, setSafe] = useState(false), wanted = useRef<((unsteady: boolean) => void) | null>(null)
@@ -80,7 +80,7 @@ export function App() {
 
   if (page === 'live' && run.length) return <Live ids={run} onDone={done} onExit={exit} />
   if (page === 'coach' && isExercise(arg) && (safe || inPlan(arg))) return <Coach key={arg} id={arg} unsteady={unsteady && (ONE_LEG as CoachId[]).includes(arg)} onExit={() => { if (inPlan(arg) && isDone(arg as ExerciseId, days[now]?.[arg as ExerciseId])) go('today', true); else back(`exercise/${arg}`) }}
-    onSet={(side, sum) => { if (!Object.hasOwn(MOVES, arg)) record((d, t) => addSet(d, t, arg as ExerciseId, side, sum)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
+    onSet={(side, sum) => { record((d, t) => addSet(d, t, arg, side, sum)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
   if (page === 'about') return <Landing returning={returning || !!current} />
   if (page === 'stop') return <main className="page narrow"><h1>Please see a professional first</h1><p>What you ticked needs a person to look at it before you do movement tests.</p>
     <p><b>Get urgent care now</b> for chest pain, fainting, sudden weakness, or new loss of bladder or bowel control. For the others, contact your doctor or physiotherapist.</p>
