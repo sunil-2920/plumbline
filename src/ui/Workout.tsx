@@ -1,4 +1,4 @@
-import { toneOf } from './tone'
+import { Bar } from './Bar'
 import { useEffect, useRef, useState } from 'react'
 import { COACHED, type SetSummary } from '../coach/coach'
 import type { Trace } from '../coach/feedback'
@@ -37,13 +37,13 @@ export function Workout({ running, onStart, onStop }: { running: boolean; onStar
   const minutes = Math.round((picked.reduce((n, id) => n + plan.moves[id].sets * (MOVES[id].unit === 's' ? plan.moves[id].target : plan.moves[id].target * 4), 0) + Math.max(0, total - 1) * plan.rest + total * 15) / 60)
 
   if (running && picked.length) return <Running plan={plan} order={picked} onWeight={(id, weight) => edit(id, { weight })} onDone={s => { setLog(sessions()); setFinished(s); onStop() }} />
-  if (finished) return <Shell tab="train"><main className="page"><h1>{finished.length ? 'Workout done' : 'No sets recorded'}</h1>
+  if (finished) return <Shell tab="train"><Bar title={finished.length ? 'Workout done' : 'No sets recorded'} /><main className="page">
     {finished.length > 0 ? <><Table sets={finished} />{SIM && <p className="quiet">Simulated workouts aren’t saved.</p>}
       <h2>Next time</h2><ul>{IDS.filter(id => finished.some(s => s.move === id)).map(id => <li key={id}><b>{MOVES[id].name}.</b> {advice(id, finished.filter(s => s.move === id)) || 'Try again with a clearer view.'}</li>)}</ul></> : <p>You ended before finishing a set.</p>}
     <button className="primary" onClick={() => { setFinished(null); scrollTo(0, 0) }}>Done</button></main></Shell>
 
   const lineup = picked.slice(0, 3)
-  return <Shell tab="train"><main className="page train"><TrainHead on="train" /><Scene3D className={`${toneOf(lineup[0] ?? 'squat')} lineup`}><div className="cast" aria-hidden="true">{(lineup.length ? lineup : ['squat' as MoveId]).map((id, i) => <Figure still key={id} who={i % 2 ? 'woman' : 'man'} id={likeOf(id)} exercise={id} label="" />)}</div>
+  return <Shell tab="train"><TrainHead on="train" /><main className="page train"><Scene3D className="tone t-trunk lineup"><div className="cast" aria-hidden="true">{(lineup.length ? lineup : ['squat' as MoveId]).map((id, i) => <Figure still key={id} who={i % 2 ? 'woman' : 'man'} id={likeOf(id)} exercise={id} label="" />)}</div>
       <div className="herotext"><h2>{picked.length ? list(picked.slice(0, 3).map(id => MOVES[id].name.replace('-', '\u2011'))) + (picked.length > 3 ? ` +${picked.length - 3}` : '') : 'Pick your exercises'}</h2><p>{picked.length ? `${total} set${total === 1 ? '' : 's'}, about ${minutes} min. Hands free: it counts, corrects and times your rest.` : 'Switch on at least one below.'}</p><button className="go" disabled={!picked.length} onClick={onStart}>{SIM ? 'Start simulation' : 'Start workout'}</button></div></Scene3D>
     <div className="build"><ul className="moves">{IDS.map(id => { const m = MOVES[id], c = plan.moves[id], last = lastTime(log, id); return <li key={id} className={c.on ? 'on' : ''}>
       <label><Thumb id={id} /><span><b>{m.name}</b><small>{c.on ? `${c.sets} × ${c.target}${m.unit === 's' ? ' s' : ''}${m.weighted && c.weight ? `, ${c.weight} ${plan.unit}` : ''}` : m.needs}</small></span><input type="checkbox" className="switch" checked={c.on} onChange={() => edit(id, { on: !c.on })} /></label>

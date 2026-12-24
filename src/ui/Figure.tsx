@@ -13,6 +13,9 @@ import { simulateExercise } from '../coach/sim'
 import type { CoachId as ExerciseId } from '../workout/moves'
 
 const PITCH = 0.16
+/** People already loaded, and pictures already drawn: coming back to a screen shows them at once. */
+const here = new Set<Person>(), drawn = new Map<string, HTMLCanvasElement>()
+const keep = (key: string, el: HTMLCanvasElement) => { const c = document.createElement('canvas'); c.width = el.width; c.height = el.height; c.getContext('2d')!.drawImage(el, 0, 0); drawn.set(key, c); if (drawn.size > 90) drawn.delete(drawn.keys().next().value!) }
 /** What the 3D person is based on when the camera coach does not know the exercise. */
 export const likeOf = (id: ExerciseId): CheckId => COACHED[id]?.like('L') ?? 'postureFront'
 /** A plain side view of 3D points, for browsers without 3D drawing. */
@@ -30,11 +33,16 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
   useEffect(() => {
     const el = ref.current!, ctx = el.getContext('2d')!, still = matchMedia('(prefers-reduced-motion: reduce)').matches
     const base = sceneFor(id, exercise, side, bad), scene = lit.current ? { ...base, muscles: lit.current } : base, yaw = scene.yaw * Math.PI / 180 + turn, pitch = scene.pitch ?? PITCH, whole = sceneFor(id, exercise, side), view = ready() ? fit(photo ? /* A picture is framed around the one moment it shows. */ { ...whole, loop: 0, world: () => whole.world(whole.still) } : whole, yaw, pitch) : null
-    let raf = 0, seen = true, last = -1, off = false, shown: Person | undefined, waiting = true
+    let raf = 0, seen = true, last = -1, off = false, shown: Person | undefined = here.has(who) ? who : undefined, waiting = !here.has(who)
+    if (!waiting) { el.dataset.here = ''; el.dataset.now = '' }
     // Nothing is drawn until the person has arrived. If they cannot, the plain figure takes over.
-    const arrived = loadPerson(who).then(ok => { if (off) return false; shown = ok ? who : undefined; waiting = false; last = -1; el.dataset.here = ''; return true })
+    const arrived = loadPerson(who).then(ok => { if (ok) here.add(who); if (off) return false; shown = ok ? who : undefined; if (waiting) last = -1; waiting = false; el.dataset.here = ''; return true })
     if (photo && view) {
-      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(3, devicePixelRatio || 1)); if (S) { el.width = el.height = S; render(ctx, scene, scene.still, view, yaw, pitch, bad, shown) } }
+      const shoot = () => { const S = Math.round(el.clientWidth * Math.min(3, devicePixelRatio || 1)); if (!S) return; el.width = el.height = S
+        const key = [who, id, exercise, side, bad, turn, S, JSON.stringify(lit.current ?? '')].join(), old = drawn.get(key)
+        if (old) { ctx.drawImage(old, 0, 0); return }
+        render(ctx, scene, scene.still, view, yaw, pitch, bad, shown); if (shown) keep(key, el) }
+      if (!waiting) shoot()
       const size = new ResizeObserver(shoot); void arrived.then(ok => { if (ok) size.observe(el) })
       return () => { off = true; size.disconnect() }
     }
@@ -51,7 +59,7 @@ export function Figure({ id, label, exercise, side = 'L', detail = false, calm =
       ctx.clearRect(0, 0, S, S); drawBody(ctx, { ...f, pts: f.pts.map(p => ({ ...p, x: p.x + dx })) }, id, { bone: '#f2f7f6', dot: '#f2f7f6', accent: '#e4541a' })
     }
     const watch = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting }); watch.observe(el)
-    raf = requestAnimationFrame(paint)
+    if (waiting) raf = requestAnimationFrame(paint); else paint(performance.now())
     return () => { off = true; cancelAnimationFrame(raf); watch.disconnect() }
   }, [id, exercise, side, bad, photo, spin, who, turn])
   const canvas = <canvas ref={ref} width={480} height={480} className="figure" role="img" aria-label={bad ? `Common mistake: ${mistake!.text}` : label}

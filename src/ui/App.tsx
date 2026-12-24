@@ -1,4 +1,6 @@
+import { Bar } from './Bar'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { CheckId } from '../analysis/checks'
 import type { ExerciseId } from '../analysis/exercises'
 import { buildReport } from '../analysis/findings'
@@ -19,7 +21,7 @@ import { Live } from './Live'
 import { Progress } from './Progress'
 import { ReportView } from './ReportView'
 import { Session } from './Session'
-import { Shell } from './Shell'
+import { Shell, type Tab } from './Shell'
 import { NATIVE } from './native'
 import { NoPlan, Today, workoutDays } from './Today'
 import { welcomed, Welcome } from './Welcome'
@@ -31,13 +33,33 @@ type Page = keyof typeof PAGES
 const isPage = (p: string): p is Page => Object.hasOwn(PAGES, p)
 const isExercise = (x?: string): x is CoachId => !!x && Object.hasOwn(INFO, x)
 
+/** How deep a screen lies: the four tabs, what opens from them, and the full-screen coach on top. */
+const DEPTH: Partial<Record<Page, number>> = { today: 0, check: 0, train: 0, exercises: 0, progress: 0, coach: 3, live: 3, workout: 3, do: 3, welcome: 3, safety: 2, stop: 2, session: 2 }
+const ORDER: Page[] = ['today', 'check', 'train', 'exercises', 'progress'], depth = (p: Page) => DEPTH[p] ?? 1
+/** Which way the new screen comes in. */
+const moveOf = (a: Page, b: Page) => { const d = depth(b) - depth(a); return Math.max(depth(a), depth(b)) === 3 ? (d < 0 ? 'down' : 'up') : d ? (d > 0 ? 'in' : 'out') : ORDER.indexOf(b) < ORDER.indexOf(a) ? 'prev' : 'next' }
+const places = new Map<string, number>() // how far down each screen was left
+
 /** The address decides the page, so the back button, links and refresh all work. */
 function useRoute(home: Page) {
   const read = () => { const [p, arg] = location.hash.replace(/^#\/?/, '').split('/'); return isPage(p) ? { page: p, arg } : { page: home, arg: undefined } }
   const [route, setRoute] = useState(read), latest = useRef(read); latest.current = read
-  useEffect(() => { const on = () => { setRoute(latest.current()); scrollTo(0, 0) }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
+  const shown = useRef(route)
+  const show = useCallback((fresh: boolean) => {
+    const was = shown.current, next = latest.current(), move = moveOf(was.page, next.page), key = (r: typeof was) => `${r.page}/${r.arg ?? ''}`
+    places.set(key(was), scrollY); shown.current = next
+    // Going back, or to another tab, returns to where that screen was left.
+    const change = () => { flushSync(() => setRoute(next)); scrollTo(0, fresh || move === 'in' || move === 'up' ? 0 : places.get(key(next)) ?? 0) }
+    document.documentElement.dataset.move = move
+    if (key(was) === key(next) || document.hidden || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return change()
+    // The screen must change even if the browser is too busy to draw the movement.
+    let done = false; const once = () => { if (!done) { done = true; change() } }
+    setTimeout(once, 400)
+    const t = document.startViewTransition(once); t.ready.catch(() => {}); t.finished.catch(() => {})
+  }, [])
+  useEffect(() => { history.scrollRestoration = 'manual'; const on = () => show(false); addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [show])
   /** `swap` leaves the current page out of the history: nobody wants to go back into a finished check. */
-  const go = useCallback((to: string, swap = false) => { if (swap) { history.replaceState(null, '', `#/${to}`); setRoute(latest.current()); scrollTo(0, 0) } else location.hash = `#/${to}` }, [])
+  const go = useCallback((to: string, swap = false) => { if (swap) { history.replaceState(null, '', `#/${to}`); queueMicrotask(() => show(true)) } else location.hash = `#/${to}` }, [show])
   return { ...route, go }
 }
 
@@ -78,6 +100,7 @@ export function App() {
   const exit = useCallback(() => go(redo ? 'report' : 'check', true), [redo, go])
   const back = (to: string) => { if (history.length > 1) history.back(); else go(to, true) }
 
+  const tab = useRef<Tab | undefined>(undefined); if (page === 'today' || page === 'check' || page === 'progress') tab.current = page; else if (page === 'train' || page === 'exercises') tab.current = 'train'
   const inPlan = (id: CoachId) => current?.items.find(i => i.id === id)
   const coach = (id: CoachId) => { if (inPlan(id)) go(`coach/${id}`); else guard(() => go(`coach/${id}`, !safe)) }
 
@@ -95,18 +118,18 @@ export function App() {
     onHurt={id => { if (inPlan(id)) changePlan(leaveOut(programmes, id, true)) }} />
   if (page === 'welcome') return <Welcome minutes={mins(QUICK, unsteady)} onTry={() => { history.replaceState(null, '', '#/exercise/squat'); coach('squat') }} onCheck={() => go('check', true)} onLook={() => go('today', true)} />
   if (page === 'about') return <Landing returning={returning || !!current} />
-  if (page === 'stop') return <main className="page narrow"><h1>Please see a professional first</h1><p>What you ticked needs a person to look at it before you do movement tests.</p>
+  if (page === 'stop') return <Shell tab={tab.current ?? 'today'}><Bar title="Before you move" onBack={() => go('safety', true)} /><main className="page narrow"><h2>Please see a professional first</h2><p>What you ticked needs a person to look at it before you do movement tests.</p>
     <p><b>Get urgent care now</b> for chest pain, fainting, sudden weakness, or new loss of bladder or bowel control. For the others, contact your doctor or physiotherapist.</p>
-    <button onClick={() => go('safety', true)}>Change my answers</button></main>
-  if (page === 'safety') return <main className="page narrow safety"><h1>Before you move</h1><p className="lede">Tick anything that applies to you.</p>
+    <button onClick={() => go('safety', true)}>Change my answers</button></main></Shell>
+  if (page === 'safety') return <Shell tab={tab.current ?? 'today'}><Bar title="Before you move" onBack={() => back(tab.current ?? 'today')} /><main className="page narrow safety"><p className="lede">Tick anything that applies to you.</p>
     <fieldset>{FLAGS.map(f => <label key={f}><input type="checkbox" checked={flags.includes(f)} onChange={() => setFlags(toggle(flags, f))} />{f}</label>)}</fieldset>
     <fieldset><label><input type="checkbox" checked={unsteady} onChange={() => setUnsteady(!unsteady)} /><span>I’ve fallen in the past year or often feel unsteady <small>Leaves out the checks done on one leg</small></span></label></fieldset>
-    <button className="go" onClick={() => { if (flags.length) return go('stop', true); setSafe(true); if (wanted.current) wanted.current(unsteady); else go('today', true) }}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button><button onClick={() => back('today')}>Back</button></main>
+    <button className="go" onClick={() => { if (flags.length) return go('stop', true); setSafe(true); if (wanted.current) wanted.current(unsteady); else go('today', true) }}>{flags.length || unsteady ? 'Continue' : 'None of these apply'}</button></main></Shell>
 
   if (page === 'train' || page === 'workout') return <Workout running={page === 'workout' && safe} onStart={() => guard(() => go('workout', !safe))} onStop={() => go('train', true)} />
   if (page === 'exercises') return <Shell tab="train"><Library /></Shell>
   if ((page === 'exercise' || page === 'coach' || page === 'do') && isExercise(arg)) { const item = inPlan(arg), id = arg as ExerciseId, d = days[now]?.[id]
-    return <Shell tab={item ? 'today' : 'train'}><ExercisePage key={arg} id={arg} onCoach={() => coach(arg)} onGuide={() => { if (item) go(`do/${arg}`); else guard(() => go(`do/${arg}`, !safe)) }} onBack={() => back(item ? 'today' : 'exercises')}
+    return <Shell tab={tab.current ?? (item ? 'today' : 'train')}><ExercisePage key={arg} id={arg} onCoach={() => coach(arg)} onGuide={() => { if (item) go(`do/${arg}`); else guard(() => go(`do/${arg}`, !safe)) }} onBack={() => back(item ? 'today' : 'exercises')}
       plan={item && { why: item.why, done: isDone(id, d), ticked: !!d?.ticked, out: current!.out.includes(id), onTick: () => record((x, t) => tick(x, t, id)), onOut: out => changePlan(leaveOut(programmes, id, out)) }} /></Shell> }
   if (page === 'progress') return <Shell tab="progress"><Progress programmes={programmes} days={days} past={past} onForgetPlan={() => { clearDaily(); setProgrammes([]); setDays({}) }} onForgetChecks={() => { clearVisits(); setPast([]) }} /></Shell>
   if (page === 'report' && results.length) return <Shell tab="check"><ReportView onDaily={daily} hasDaily={!!current} key={results.map(r => r.id + r.quality).join()} results={results} before={before} unsteady={unsteady} onHome={() => go('today')} onCoach={coach} onRedo={x => guard(() => { setRedo(true); setRun(x); go('live') })} /></Shell>

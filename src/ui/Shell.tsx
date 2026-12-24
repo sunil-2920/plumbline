@@ -9,11 +9,15 @@ const TABS: { id: Tab; name: string; icon: ReactNode }[] = [
 ]
 export const Brand = ({ to }: { to: string }) => <a className="brand" href={to}><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" width="32" height="32" />Everform</a>
 
+/** The half of Train that was open last, so the tab returns to it. */
+let half = 'train'
+
 /** The app's frame: tabs along the bottom on phones, down the left side on laptops. */
 export function Shell({ tab, children }: { tab: Tab; children: ReactNode }) {
+  const at = location.hash.slice(2); if (at === 'train' || at === 'exercises') half = at
   return <div className="app">
     <header className="top"><Brand to="#/today" />
-      <nav aria-label="Main">{TABS.map(t => <a key={t.id} href={`#/${t.id}`} aria-current={t.id === tab ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true">{t.icon}</svg>{t.name}</a>)}</nav>
+      <nav aria-label="Main">{TABS.map(t => <a key={t.id} href={`#/${t.id === 'train' ? half : t.id}`} onClick={e => { if (location.hash === e.currentTarget.getAttribute('href')) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }) } }} aria-current={t.id === tab ? 'page' : undefined}><svg viewBox="0 0 24 24" aria-hidden="true">{t.icon}</svg>{t.name}</a>)}</nav>
       <a className="about" href="#/about">About</a></header>
     {children}
   </div>

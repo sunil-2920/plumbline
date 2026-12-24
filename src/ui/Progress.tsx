@@ -1,3 +1,4 @@
+import { Bar } from './Bar'
 import { CoachPick } from './CoachPick'
 import { dayOf, doneOn, formChange, markOf, shift, streak, type Days, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
@@ -20,7 +21,7 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
   const moved = rows.filter(r => Math.abs(r.b - r.a) >= 5).sort((x, y) => (y.b - y.a) * y.t.better - (x.b - x.a) * x.t.better)
   const week = Array.from({ length: 7 }, (_, i) => shift(today, -i)), ids = new Set<CoachId>([...week.flatMap(d => doneOn(days, d)), ...sessions().filter(x => week.includes(dayOf(new Date(x.date)))).flatMap(x => x.sets.map(y => y.move))]), used = worked([...ids])
   const none = !active && !past.length && !s.best
-  return <main className="page progress"><header className="pagehead"><h1>Progress</h1></header>
+  return <><Bar title="Progress"><a className="baricon" href="#/about">About</a></Bar><main className="page progress">
     <Scene3D className="tone t-trunk map"><BodyMap muscles={used.muscles} label={ids.size ? `A 3D person with these areas lit up: ${list(used.names)}` : 'A 3D person with no areas lit up yet'} />
       <div className="herotext"><h2>{ids.size ? `${used.names.length} area${used.names.length === 1 ? '' : 's'} in 7 days` : 'Light up your body'}</h2><p>{ids.size ? `${list(used.names).replace(/^./, c => c.toUpperCase())}.` : 'Finish an exercise and the areas it works light up here for seven days.'}</p>{!ids.size && <a className="btn go" href="#/exercises">Pick an exercise</a>}</div></Scene3D>
     <div className="cards">
@@ -37,5 +38,5 @@ export function Progress({ programmes, days, past, onForgetPlan, onForgetChecks 
     <p className="quiet">All of this stays on this device. {NATIVE ? 'Deleting the app removes it.' : 'Clearing browser data removes it.'}
       {(programmes.length > 0 || Object.keys(days).length > 0) && <> <button className="link" onClick={() => { if (confirm('Delete your daily plan, streak and exercise history from this device?')) onForgetPlan() }}>Delete plan and history</button></>}
       {past.length > 0 && <> <button className="link" onClick={() => { if (confirm('Delete all saved check results from this device?')) onForgetChecks() }}>Delete check results</button></>} <a href="#/about">About Everform</a></p>
-  </main>
+  </main></>
 }

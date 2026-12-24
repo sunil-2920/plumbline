@@ -1,3 +1,4 @@
+import { Bar } from './Bar'
 import { Thumb } from './ExerciseRow'
 import { useState } from 'react'
 import type { CheckId } from '../analysis/checks'
@@ -25,9 +26,9 @@ export function ReportView({ results, before, unsteady, onRedo, onHome, onCoach,
         <p>{f.seen}</p>{g.slice(1).map(o => <p key={o.id}><b>{o.title}.</b> {o.seen}</p>)}<details className="more"><summary>What it can mean</summary><p>{f.means}</p></details></div></article>
   }
   return (
-    <main className="page report">
+    <><Bar title="Your report" onBack={onHome} /><main className="page report">
       <header>
-        <h1>{n ? 'What we found' : r.fine.length ? 'Nothing stood out' : 'Not enough to go on'}</h1>
+        <h2>{n ? 'What we found' : r.fine.length ? 'Nothing stood out' : 'Not enough to go on'}</h2>
         <p>{n ? `${r.fine.length ? `${r.fine.length} thing${r.fine.length > 1 ? 's' : ''} looked good. ` : ''}${groups.length > 1 ? `Start with ${groups.length > 3 ? 'three' : 'these'}. ${covered ? 'Your plan works on them.' : ''}` : 'There’s one thing to work on.'}` : r.fine.length ? 'The checks that worked were all within the expected range.' : 'No check gave a clear reading. Try again with more light and your whole body in view.'}</p>
       </header>
       {r.hurt.length > 0 && <section className="notice"><h2>You stopped because of pain</h2><p>{r.hurt.map(checkName).join(', ')}. Have a physiotherapist or doctor look at this before you train that area. Exercises that load it are left out below.</p></section>}
@@ -65,6 +66,6 @@ export function ReportView({ results, before, unsteady, onRedo, onHome, onCoach,
 
       <footer><button className="primary" onClick={onHome}>Finish</button><button onClick={() => { document.querySelectorAll<HTMLDetailsElement>('.report details').forEach(d => { d.open = true }); window.print() }}>Print or save PDF</button>
         <p className="quiet">This prototype has not been clinically validated and cannot diagnose injury. See a professional for pain, numbness, weakness, or anything that worries you.</p></footer>
-    </main>
+    </main></>
   )
 }
