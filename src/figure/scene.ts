@@ -92,6 +92,12 @@ export function sceneFor(id: PoseId, exercise?: CoachId, side: Side = 'L', wrong
       const wr = w[LM[`wrist${s}`]], d = norm(sub(wr, w[LM[`elbow${s}`]]))
       w[TIP + k] = add(wr, d); w[PALM + k] = add(wr, mul(norm(cross(d, [1, 0, 0])), id === 'curl' ? 1 : -1))
     })
+    // The written steps say back to the wall, elbows bent, so the hands trace that instead of the check's straight arms.
+    if (exercise === 'wallAngel') (['L', 'R'] as const).forEach((s, k) => {
+      const j = k ? -1 : 1, S = w[LM[`shoulder${s}`]], e = w[LM[`elbow${s}`]], up = Math.atan2(Math.abs(e[0] - S[0]), S[1] - e[1]) / Math.PI, a = (62 + 100 * up) * Math.PI / 180, b = (168 + 8 * up) * Math.PI / 180, z = -0.06
+      const E = w[LM[`elbow${s}`]] = [S[0] + j * Math.sin(a) * 0.28, S[1] - Math.cos(a) * 0.28, S[2] + z], W = w[LM[`wrist${s}`]] = [E[0] + j * Math.sin(b) * 0.25, E[1] - Math.cos(b) * 0.25, E[2] - 0.01]
+      w[TIP + k] = add(W, norm(sub(W, E))); w[PALM + k] = add(W, [0, 0, 1])
+    })
     return exercise === 'stepDown' ? onStep(w, side) : w
   }
   // Movements that end somewhere other than they began ease back instead of jumping.
@@ -122,7 +128,7 @@ export function sceneFor(id: PoseId, exercise?: CoachId, side: Side = 'L', wrong
       if (id.startsWith('ham') || id.startsWith('hipRot')) return [{ at: [0, (h[1] - 0.095) / 2, h[2] + 0.02], size: [0.5, h[1] - 0.095, 0.42] }]
       if (exercise === 'stepDown') return [{ at: [sign * 0.14, STEP / 2, 0.03], size: [0.26, STEP, 0.36] }]
       if (exercise === 'kneeToWall') return [{ at: [0, 0.6, w[LM[n('knee')]][2] + 0.075], size: [0.9, 1.2, 0.03], soft: true }]
-      if (exercise === 'wallAngel') return [{ at: [0, 0.975, h[2] - 0.17], size: [1.5, 1.95, 0.03], soft: true }]
+      if (exercise === 'wallAngel') return [{ at: [0, 0.975, h[2] - 0.145], size: [1.5, 1.95, 0.03], soft: true }]
       return []
     },
   }

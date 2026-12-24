@@ -2,6 +2,7 @@ import { EXERCISES, type ExerciseId } from '../analysis/exercises'
 import { COACHED, isCoached } from '../coach/coach'
 import type { Session } from '../workout/log'
 import { INFO, type CoachId } from '../workout/moves'
+import { setSeconds } from './dose'
 
 export interface Item { id: ExerciseId; why: string }
 /** A plan and the day it began. Older ones are kept so that past days are judged by the plan of that time. */
@@ -57,22 +58,19 @@ export function due(all: Programme[], day: string): Item[] {
 
 /** Rough time for the full dose, with short rests. */
 export function minutes(items: Item[]) {
-  const secs = items.reduce((n, { id }) => {
-    const d = EXERCISES[id].dose, hold = Number(/(\d+) s\b/.exec(d)?.[1] ?? 0), reps = Number(/sets of (\d+)/.exec(d)?.[1] ?? 0)
-    const one = /^\d+ holds/.test(d) ? hold : reps * (hold || 4)
-    return n + setsOf(id) * (one * (/each (side|way)/.test(d) ? 2 : 1) + 20)
-  }, 0)
-  return Math.max(1, Math.round(secs / 60))
+  return Math.max(1, Math.round(items.reduce((n, { id }) => n + setsOf(id) * (setSeconds(id) + /* rest, getting into place and the countdown */ 34), 0) / 60))
 }
 
 const none = (): Done => ({ left: 0, right: 0, good: 0, bad: 0 })
 /** Adds a coached set. Trying counts, even with form to fix, but barely starting does not. */
 const tried = (set: { done: number; missed: number; target: number }) => (set.done + set.missed) * 2 >= set.target
-export function addSet(days: Days, day: string, id: CoachId, side: 'L' | 'R', set: { done: number; missed: number; target: number }): Days {
+export function addSet(days: Days, day: string, id: CoachId, side: 'L' | 'R', set: { done: number; missed: number; target: number }, /** The easier version counts as a set, but says nothing about form in the full one. */ easy = false): Days {
   if (!tried(set)) return days
   const d = { ...none(), ...days[day]?.[id] }, k = side === 'R' ? 'right' : 'left'
-  return { ...days, [day]: { ...days[day], [id]: { ...d, [k]: d[k] + 1, good: d.good + set.done, bad: d.bad + set.missed } } }
+  return { ...days, [day]: { ...days[day], [id]: { ...d, [k]: d[k] + 1, good: d.good + (easy ? 0 : set.done), bad: d.bad + (easy ? 0 : set.missed) } } }
 }
+/** Adds a set done on the timer, which nobody judged. */
+export function addTimed(days: Days, day: string, id: ExerciseId): Days { const d = { ...none(), ...days[day]?.[id] }; return { ...days, [day]: { ...days[day], [id]: { ...d, left: d.left + 1 } } } }
 export function tick(days: Days, day: string, id: ExerciseId): Days {
   const d = { ...none(), ...days[day]?.[id] }
   return { ...days, [day]: { ...days[day], [id]: { ...d, ticked: !d.ticked } } }
@@ -80,6 +78,8 @@ export function tick(days: Days, day: string, id: ExerciseId): Days {
 /** Whole sets done: with two sides, both must be done. */
 export const setsDone = (id: CoachId, d?: Done) => (!d ? 0 : d.ticked ? setsOf(id) : isCoached(id) && COACHED[id]!.sides ? Math.min(d.left, d.right) : d.left)
 export const isDone = (id: CoachId, d?: Done) => setsDone(id, d) > 0
+/** Every set of the day done. One set is enough for the streak, but not for a tick. */
+export const isFull = (id: CoachId, d?: Done) => setsDone(id, d) >= setsOf(id)
 export const doneOn = (days: Days, day: string) => (Object.keys(days[day] ?? {}) as CoachId[]).filter(id => known(id) && isDone(id, days[day][id]))
 
 export type Mark = 'done' | 'rest' | 'missed' | 'open' | 'before'

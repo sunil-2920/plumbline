@@ -19,6 +19,10 @@ interface Fault {
   soft?: boolean
   /** It was a different movement, so nothing else about it is worth correcting. */
   wrong?: boolean
+  /** The limit in the easier version, where a smaller movement is enough. Only for how far someone goes, never for how well. */
+  small?: (r: Reading) => boolean
+  /** `good` is only claimed when this held all the way through every repetition. Being just inside the limit is not praise. */
+  clean?: (r: Reading) => boolean
 }
 interface Common {
   /** The check whose camera view, drawing and demo figure this exercise shares. */
@@ -113,8 +117,8 @@ const oneLeg = (step: boolean): RepSpec => ({
   faults: [
     { id: 'legs', at: 'end', wrong: true, /* On the floor, a foot lifted toward the camera can look level, so there the start position is checked instead. */ when: r => step && r.foot < 3, cue: 'Use one leg only', tip: 'Both feet stayed level, so those didn’t count. Keep your weight on one leg.' },
     { id: 'bow', at: 'end', wrong: true, when: r => r.tall < 0.55, cue: 'Bend your knee, not your back', tip: 'You bowed forward instead of bending your knee, so those didn’t count.' },
-    { id: 'knee', at: 'live', when: r => r.kneeIn > 3, cue: 'Push your knee out over your toes', tip: 'Your knee drifted inward. Aim it over your middle toes and go only as low as you can control.', good: 'You kept your knee in line' },
-    { id: 'sway', at: 'live', when: r => r.sway > 14, cue: 'Keep your trunk upright', tip: 'You leaned over your standing leg. Stay tall, and hold on lightly if you need to.', good: 'You kept your trunk upright' },
+    { id: 'knee', at: 'live', when: r => r.kneeIn > 3, cue: 'Push your knee out over your toes', tip: 'Your knee drifted inward. Aim it over your middle toes and go only as low as you can control.', good: 'You kept your knee in line', clean: r => r.kneeIn < 2 },
+    { id: 'sway', at: 'live', when: r => r.sway > 14, cue: 'Keep your trunk upright', tip: 'You leaned over your standing leg. Stay tall, and hold on lightly if you need to.', good: 'You kept your trunk upright', clean: r => r.sway < 8 },
     slow,
   ],
   easier: step ? 'Use a lower step, or hold the wall.' : 'Use a higher seat, or keep the other foot lightly on the floor.',
@@ -132,8 +136,8 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
     },
     faults: [
       grounded, staggered, hinging,
-      { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Chest up', tip: 'You leaned a long way forward. Keep your chest facing ahead.{ If that’s hard, use less weight.}', good: 'You kept your chest up' },
-      { id: 'shallow', at: 'end', when: r => r.depth < 78, cue: 'Go a little lower', tip: 'Some squats were too shallow to count. Sit lower, or squat to a chair if that’s too hard.', good: 'You went low enough' },
+      { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Chest up', tip: 'You leaned a long way forward. Keep your chest facing ahead.{ If that’s hard, use less weight.}', good: 'You kept your chest up', clean: r => r.trunk < 48 },
+      { id: 'shallow', at: 'end', when: r => r.depth < 78, small: r => r.depth < 50, cue: 'Go a little lower', tip: 'Some squats were too shallow to count. Sit lower, or squat to a chair if that’s too hard.', good: 'You went low enough' },
       slow,
     ],
     easier: 'Squat to a chair.{ Or use less weight.}', blind: 'The camera can’t reliably see a rounded back, heels lifting, or knees caving in from the side.',
@@ -235,8 +239,8 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
     },
     faults: [
       grounded, staggered, hinging,
-      { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Lift your chest', tip: 'You leaned a long way forward. Reach your arms out and keep your chest facing ahead.', good: 'You kept your chest up' },
-      { id: 'shallow', at: 'end', when: r => r.depth < 72, cue: 'Go a little lower', tip: 'Some were too shallow to count. Lower until you touch the chair, or use a higher chair if that’s uncomfortable.', good: 'You went low enough' },
+      { id: 'trunk', at: 'live', when: r => r.trunk > 56, cue: 'Lift your chest', tip: 'You leaned a long way forward. Reach your arms out and keep your chest facing ahead.', good: 'You kept your chest up', clean: r => r.trunk < 48 },
+      { id: 'shallow', at: 'end', when: r => r.depth < 72, small: r => r.depth < 45, cue: 'Go a little lower', tip: 'Some were too shallow to count. Lower until you touch the chair, or use a higher chair if that’s uncomfortable.', good: 'You went low enough' },
       slow,
     ],
     easier: 'Use a higher chair, or put a cushion on it.', blind: 'The camera can’t reliably see your heels lifting, or your knees caving in from the side. Keep your heels down and your knees over your toes.',
@@ -252,8 +256,8 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
     faults: [
       { id: 'feet', at: 'end', wrong: true, when: r => r.stride < 28, cue: 'Take a long step first', tip: 'Your feet were too close together, so those didn’t count. Take a long step forward and keep your feet there.' },
       { id: 'back', at: 'end', wrong: true, when: r => r.back < 35, cue: 'Bend your back knee too', tip: 'Only your front knee bent, so those didn’t count. Lower your back knee straight toward the floor.' },
-      { id: 'trunk', at: 'live', when: r => r.trunk > 28, cue: 'Bring your trunk upright', tip: 'You tipped forward. Think of moving straight down like a lift.', good: 'You kept your trunk upright' },
-      { id: 'shallow', at: 'end', when: r => r.depth < 48, cue: 'Go a little lower', tip: 'Some were too shallow to count. Go lower, or take a longer step if that’s uncomfortable.', good: 'You went low enough' },
+      { id: 'trunk', at: 'live', when: r => r.trunk > 28, cue: 'Bring your trunk upright', tip: 'You tipped forward. Think of moving straight down like a lift.', good: 'You kept your trunk upright', clean: r => r.trunk < 20 },
+      { id: 'shallow', at: 'end', when: r => r.depth < 48, small: r => r.depth < 30, cue: 'Go a little lower', tip: 'Some were too shallow to count. Go lower, or take a longer step if that’s uncomfortable.', good: 'You went low enough' },
       slow,
     ],
     easier: 'Hold a chair and go only half as deep.', blind: 'From the side, the camera can’t see your knee moving inward, and it can’t be sure which leg is in front.',
@@ -271,7 +275,7 @@ export const COACHED: Partial<Record<ExerciseId, Spec>> = {
     },
     faults: [
       squatting,
-      { id: 'shallow', at: 'end', when: r => r.v < 32, cue: 'Tip a little further forward', tip: 'Some didn’t go far enough to count. Tip further forward until your hamstrings tighten.' },
+      { id: 'shallow', at: 'end', when: r => r.v < 32, small: r => r.v < 24, cue: 'Tip a little further forward', tip: 'Some didn’t go far enough to count. Tip further forward until your hamstrings tighten.' },
       slow,
     ],
     easier: 'Stand a foot-length from a wall and reach back to touch it with your hips.', blind: 'The camera can’t tell whether your back is flat or rounded. Check that in a mirror, or ask someone to look.',
@@ -365,11 +369,16 @@ function watcher(faults: Fault[]) {
 }
 
 /** Turns an exercise into something the camera runner can play, plus a summary of how it went. */
-export function makeCoach(id: ExerciseId, side: Side, target?: number, /** They entered a weight, so advice may mention it. */ loaded = false): { check: Check; summary: () => SetSummary } {
+export function makeCoach(id: ExerciseId, side: Side, target?: number, /** They entered a weight, so advice may mention it. */ loaded = false, /** The easier version: a smaller movement and fewer of them, with the same rules for good form. */ gentle = false): { check: Check; summary: () => SetSummary } {
   const spec: Spec = { ...COACHED[id]! }, name = side === 'L' ? 'left' : 'right'
+  if (gentle) {
+    spec.faults = spec.faults.map(f => (f.small ? { ...f, when: f.small } : f))
+    if (spec.mode === 'reps') spec.count = Math.ceil(spec.count * 0.6); else spec.seconds = Math.ceil(spec.seconds / 2)
+  }
   if (target) { if (spec.mode === 'reps') spec.count = target; else spec.seconds = target }
   const known = CHECKS.find(c => c.id === spec.like(side))
   const like: Pick<Check, 'id' | 'name' | 'view' | 'required' | 'ready'> = known ?? { id: spec.like(side) as CheckId, name: id, view: spec.view!, required: () => [] }
+  const unclean = new Set<string>(), eyed = spec.faults.filter(f => f.clean)
   const w = watcher([...spec.faults, ...(spec.mode === 'reps' ? spec.stray ? [spec.stray] : [] : spec.steady ? [spec.steady.fault] : [])])
   const sum: SetSummary = { mode: spec.mode, done: 0, missed: 0, target: spec.mode === 'reps' ? spec.count : spec.seconds, tips: [] }
 
@@ -381,12 +390,14 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number, /** They 
         if (!start) start = f.t
         const r = sp.read(f, base, rep ? top : f, side)
         const label = () => message || `${sum.done} of ${sp.count}`
-        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || sum.missed >= Math.max(5, sp.count) || f.t - start > Math.max(150000, sp.count * 12000) || over(f), ...o })
+        const out = (o: { say?: string; bad?: boolean; peak?: boolean } = {}) => ({ fraction: sum.done / sp.count, label: label(), peak: false, done: sum.done >= sp.count || sum.missed >= (sum.done ? Math.max(5, sp.count) : 5) || f.t - start > Math.max(150000, sp.count * 12000) || over(f), ...o })
         // Stopping short of the target is normal, so a pause or getting out of position ends the set.
         away = spec.inPose && !spec.inPose(f) ? away || f.t : 0
         /** Strict: a repetition with a real fault is named, not counted. */
         const miss = (t: number, why: Fault[]) => {
           sum.missed++; lastRep = t; w.add(why.map(x => x.id)); message = `Not counted. ${why[0].cue}`
+          // Three in a row that fail need another way to do it, not the same correction again.
+          if (sum.missed === 3 && !sum.done && !why[0].wrong && !gentle) return out({ say: `Not counted. ${why[0].cue}. If that’s hard: ${fit(sp.easier)}`, bad: true })
           const cue = w.talk(t, why[0])
           return out({ say: cue ? `Not counted. ${cue}` : 'Not counted', bad: true })
         }
@@ -413,6 +424,7 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number, /** They 
         const d = r.v - from, best = rep.r.v - from
         let peak = false
         if (d > best) { rep.low = f.t; rep.r = r; peak = true }
+        eyed.forEach(x => { if (!x.clean!(r)) unclean.add(x.id) })
         const bad = w.live(f.t, r)
         bad.forEach(b => rep!.faults.add(b.id))
         // A tracking glitch can look like standing up for a frame or two, so the return has to last.
@@ -473,14 +485,14 @@ export function makeCoach(id: ExerciseId, side: Side, target?: number, /** They 
   const well = () => {
     if (spec.mode === 'hold') return sum.done >= 3 ? `You held good form for ${sum.done} seconds.` : undefined
     const other = spec.faults.some(f => f.wrong && w.counts.has(f.id)) || (spec.stray && w.counts.has(spec.stray.id))
-    const f = sum.done + sum.missed >= 2 && !other ? spec.faults.find(x => x.good && !w.counts.has(x.id)) : undefined
+    const f = sum.done + sum.missed >= 2 && !other ? spec.faults.find(x => x.good && !w.counts.has(x.id) && !unclean.has(x.id)) : undefined
     return f ? `${f.good} every time.` : sum.done ? `${sum.done === 1 ? 'One repetition' : `${sum.done} repetitions`} had good form.` : undefined
   }
 
   return {
     check: {
       ...like, near: spec.sides && like.view === 'side' ? side : undefined, leg: spec.leg, bent: spec.bent, floor: spec.floor, patient: spec.patient, keys: undefined,
-      setup: spec.setup(name), todo: spec.todo(name), say: `${spec.setup(name)} When I say go: ${spec.todo(name)}`,
+      setup: spec.setup(name), todo: spec.todo(name), say: gentle ? `The easier version. ${fit(spec.easier)} ${spec.setup(name)}` : `${spec.setup(name)} When I say go: ${spec.todo(name)}`,
       required: spec.required ? f => spec.required!(f, side) : spec.leg ? f => onSide(frontLeg(f), 'shoulder', 'hip', 'knee', 'ankle', ...(id === 'kneeToWall' ? ['heel', 'toe'] : [])) : like.required,
       ready: spec.leg ? like.ready : spec.ready,
       record: spec.mode === 'reps' ? repCoach(spec) : holdCoach(spec),

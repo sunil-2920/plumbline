@@ -12,7 +12,7 @@ export function CheckPage({ picked, unsteady, past, hasReport, onPick, onStart }
   const what = set === 'Quick' ? `${ids.length} movements for your whole body. No chair needed.` : set === 'Complete' ? `All ${ids.length} movements, for a detailed look at each joint, left and right.` : `Your own choice of ${ids.length} movement${ids.length === 1 ? '' : 's'}.`
   return <main className="page checkpage">
       <Mast><h1 className="head">Body check</h1><Scan over={up && low ? WHOLE : up ? UPPER : low ? LOWER : []} label="A 3D person turning, with the areas you’ll check lighting up" />
-        <div className="cap"><p>{what} A voice guides you.</p>
+        <div className="cap"><p>{what} Stand your phone upright at hip height, 2 to 3 metres away. A voice guides you.</p>
       <div className="seg" role="group" aria-label="Which check">{MAIN.map(s => <button key={s.name} aria-pressed={same(s.names)} onClick={() => onPick(s.names)}>{s.name}<small>about {mins(s.names, unsteady)} min</small></button>)}</div>
       <button className="go" disabled={!ids.length} onClick={onStart}>{!ids.length ? 'Pick at least one movement' : `${SIM ? 'Start simulation' : 'Start the check'}, about ${mins(picked, unsteady)} min`}</button></div></Mast>
     <div className="split"><section>

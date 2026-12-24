@@ -1,6 +1,5 @@
 import { EXERCISES, type ExerciseId } from '../analysis/exercises'
-import { isCoached } from '../coach/coach'
-import { between, dateOf, dayOf, due, isDone, markOf, minutes, needed, planOn, RETEST_DAYS, setsDone, setsOf, shift, streak, type Days, type Mark, type Programme } from '../plan/daily'
+import { between, dateOf, dayOf, due, isDone, isFull, markOf, minutes, needed, planOn, RETEST_DAYS, setsDone, setsOf, shift, streak, type Days, type Mark, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
 import { doseOf, ExerciseRow } from './ExerciseRow'
 import { Figure, likeOf } from './Figure'
@@ -33,24 +32,24 @@ export const NoPlan = ({ minutes, onGeneral }: { minutes: number; onGeneral: () 
   <div className="reel">{(['squat', 'wallAngel', 'pushup', 'sideStretch', 'plank', 'curl'] as const).map(id => <Poster key={id} id={id} note={doseOf(id).replace(/^\d+ (sets|holds) of/, 'One set of')} />)}</div>
   <section className="offer"><Figure still id={likeOf('hinge')} exercise="hinge" label="" /><div><h2>Start gently</h2><p>Five easy exercises a day. Swap them after a body check.</p><button onClick={onGeneral}>Use this plan</button></div></section></main>
 
-export function Today({ programmes, days, onStart }: { programmes: Programme[]; days: Days; onStart: (id: ExerciseId) => void }) {
+export function Today({ programmes, days, onStart }: { programmes: Programme[]; days: Days; onStart: () => void }) {
   const today = dayOf(new Date()), plan = planOn(programmes, today)!, items = due(programmes, today), log = days[today] ?? {}, workouts = workoutDays()
-  const left = items.filter(i => !isDone(i.id, log[i.id])), next = left[0], mark = (d: string) => markOf(programmes, days, workouts, d, today)
+  const left = items.filter(i => !isFull(i.id, log[i.id])), next = left[0], mark = (d: string) => markOf(programmes, days, workouts, d, today)
   const s = streak(programmes, days, workouts, today), kept = mark(today) === 'done', goal = GOALS.find(g => g > s.now), need = needed(programmes, today), age = between(plan.from, today)
-  const note = (id: ExerciseId) => { const d = log[id], n = setsDone(id, d); return !d || d.ticked ? undefined : n && isCoached(id) ? `${doseOf(id)}. ${Math.min(n, setsOf(id))} of ${setsOf(id)} sets done` : !n && (d.left || d.right) ? `${doseOf(id)}. One side done` : undefined }
+  const note = (id: ExerciseId) => { const d = log[id], n = setsDone(id, d); return !d || d.ticked ? undefined : n ? `${doseOf(id)}. ${Math.min(n, setsOf(id))} of ${setsOf(id)} sets done` : !n && (d.left || d.right) ? `${doseOf(id)}. One side done` : undefined }
   return <main className="page home"><Mast><header className="head hi"><div><p className="date">{dateOf(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
     <h1>{!items.length ? 'Rest day' : !left.length ? 'Done for today' : greeting()}</h1></div><a className={`flame ${kept ? 'lit' : ''}`} href="#/progress" aria-label={`${s.now} day streak`}><b>{s.now}</b><span>day streak</span></a></header>
       {next ? <><Figure key={next.id} id={likeOf(next.id)} exercise={next.id} label={`Demonstration: ${EXERCISES[next.id].name}`} />
-          <button className="cap line" onClick={() => onStart(next.id)}><span><small>{left.length < items.length ? 'Up next' : 'First up'}</small><strong>{EXERCISES[next.id].name}</strong><span>{doseOf(next.id)}</span></span><Play /></button></>
+          <button className="cap line" onClick={onStart}><span><small>{Object.keys(log).length ? 'Carry on' : 'Press play once, then just listen'}</small><strong>Today’s session</strong><span>{left.length} exercise{left.length === 1 ? '' : 's'}, about {minutes(left)} min</span></span><Play /></button></>
         : items.length ? <><Figure spin id="postureFront" muscles={worked(items.map(i => i.id)).muscles} label="A 3D person with the muscles you used today lit up" /><div className="cap"><h2>All {items.length} done</h2><p>You worked your {list(worked(items.map(i => i.id)).names.slice(0, 4))}. Extra sets are optional.</p></div></>
         : <><Figure id="sideBend" label="A 3D person stretching gently to the side" /><div className="cap"><h2>Let your body catch up</h2><p>Rest is part of the plan, and it won’t break your streak. {plan.items.length === plan.out.length && 'You’ve left out every exercise, so do a new check or put one back.'}</p></div></>}</Mast>
     <div className="split"><section>
-      {items.length > 0 && <><div className="ticks" role="progressbar" aria-label="Exercises done today" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={items.length - left.length}>{items.map(({ id }) => <i key={id} className={isDone(id, log[id]) ? 'on' : ''} />)}</div>
-        <p className="under">{items.length - left.length} of {items.length} done{left.length > 0 && `, about ${minutes(left)} min left`}</p>
-        <ul className="exlist">{items.map(({ id }) => <ExerciseRow key={id} id={id} note={note(id)} done={isDone(id, log[id])} />)}</ul></>}
+      {items.length > 0 && <><div className="ticks" role="progressbar" aria-label="Exercises done today" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={items.length - left.length}>{items.map(({ id }) => <i key={id} className={isFull(id, log[id]) ? 'on' : isDone(id, log[id]) ? 'half' : ''} />)}</div>
+        <p className="under">{items.length - left.length} of {items.length} done. {left.length > 0 && 'You can also open one on its own.'}</p>
+        <ul className="exlist">{items.map(({ id }) => <ExerciseRow key={id} id={id} note={note(id)} done={isFull(id, log[id])} />)}</ul></>}
       {plan.out.length > 0 && <p className="quiet">Left out: {plan.out.map((id, i) => <span key={id}>{i > 0 && ', '}<a href={`#/exercise/${id}`}>{EXERCISES[id].name}</a></span>)}. Open one to put it back.</p>}
       <p className="quiet">Skip today if you’re ill, dizzy, or have chest pain or a new injury. Stop anything that hurts.</p></section>
       <aside><section className="tile"><h2>This week</h2><Calendar weeks={1} mark={mark} today={today} />
-        <p>{kept ? 'Today counts.' : items.length ? `Finish ${need === 1 ? 'one exercise' : `any ${need} exercises`} and today counts.` : 'Enjoy your rest day.'}{goal && s.now > 0 && ` Next goal: ${goal} days.`}{s.used && !kept && items.length > 0 && ' You’ve used this week’s free missed day, so today matters.'}</p></section>
+        <p>{kept ? 'Today counts.' : items.length ? `Do at least one set of ${need === 1 ? 'any exercise' : `any ${need} exercises`} and today counts.` : 'Enjoy your rest day.'}{goal && s.now > 0 && ` Next goal: ${goal} days.`}{s.used && !kept && items.length > 0 && ' You’ve used this week’s free missed day, so today matters.'}</p></section>
         {age >= RETEST_DAYS && <section className="tile"><h2>Time to check again</h2><p>You’ve followed this plan for {age} days. Repeat your check to see what changed and update your plan.</p><p><a className="btn" href="#/check">Repeat the check</a></p></section>}</aside></div></main>
 }

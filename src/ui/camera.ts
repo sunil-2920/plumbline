@@ -1,7 +1,8 @@
+import { useAwake } from './awake'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PoseSource, TrackerMode } from '../pose/types'
 import { HEALTHY, STIFF } from '../sim/body'
-import { NATIVE, native } from './native'
+import { NATIVE } from './native'
 
 const simParam = new URLSearchParams(location.search).get('sim')
 /** ?sim=stiff or ?sim=healthy plays a made-up body, so the app can be tried without a camera. */
@@ -68,13 +69,8 @@ export function useCamera() {
     return () => { gone = true; stream?.getTracks().forEach(t => t.stop()) }
   }, [user, tries, mode])
 
-  useEffect(() => {
-    // Keep a phone's screen awake while the person is standing back from it.
-    let lock: WakeLockSentinel | undefined, gone = false
-    void native?.awake({ on: true })
-    navigator.wakeLock?.request('screen').then(l => { if (gone) void l.release(); else lock = l }).catch(() => {})
-    return () => { gone = true; void lock?.release(); void native?.awake({ on: false }); source.current?.close(); source.current = null }
-  }, [])
+  useAwake()
+  useEffect(() => () => { source.current?.close(); source.current = null }, [])
 
   const retry = useCallback(() => setTries(n => n + 1), [])
   const fail = useCallback((e: unknown) => { setReady(false); setError(cameraError(e)) }, [])

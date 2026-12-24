@@ -15,14 +15,14 @@ import { Tracker } from './Tracker'
 import { Voice } from './voice'
 import { WrongReport } from './WrongReport'
 
-export interface StageSet { id: CoachId; side: Side; target?: number; /** They entered a weight. */ loaded?: boolean; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
+export interface StageSet { id: CoachId; side: Side; target?: number; /** They entered a weight. */ loaded?: boolean; /** The easier version. */ gentle?: boolean; /** Milliseconds to read the setup before the camera starts judging. */ intro: number; /** Spoken first. Defaults to the full instructions. */ say?: string }
 
 /**
  * Plays one set on camera: counts, corrects out loud, then calls onEnd. Whatever is passed as `overlay` covers the picture
  * between sets. The camera stays on throughout. Change `turn` to start the next set.
  */
 export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExit }: { set: StageSet; turn: number; step: string; overlay?: ReactNode; voice: { current: Voice }; hurt: (back: () => void) => ReactNode; onEnd: (s: SetSummary, trace: Trace) => void; onExit: () => void }) {
-  const { id, side, target, loaded, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
+  const { id, side, target, loaded, gentle, intro, say } = set, spec = COACHED[id]!, x = INFO[id], review = !!overlay
   const canvas = useRef<HTMLCanvasElement>(null), stopEarly = useRef<() => void>(() => {}), ended = useRef(onEnd)
   ended.current = onEnd
   const { mode, switchMode, video, source, user, setUser, ready, error, retry, fail } = useCamera()
@@ -31,13 +31,13 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
   const [sound, setSound] = useState(voice.current.on)
   const [status, setStatus] = useState<Status | null>(null)
   const [tally, setTally] = useState<{ done: number; missed: number; target: number } | null>(null)
-  const like = spec.like(side), text = useMemo(() => makeCoach(id, side).check, [id, side])
+  const like = spec.like(side), text = useMemo(() => makeCoach(id, side, undefined, false, gentle).check, [id, side, gentle])
 
   useEffect(() => { const v = voice.current; return () => v.stop() }, [voice])
 
   useEffect(() => {
     if (!ready || paused || review) return
-    const coach = makeCoach(id, side, target, loaded), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current, trace = tracer()
+    const coach = makeCoach(id, side, target, loaded, gentle), run = new CheckRunner(coach.check, intro), smooth = new FrameSmoother(), v = voice.current, trace = tracer()
     const cv = canvas.current!, ctx = cv.getContext('2d')!
     let raf = 0, prev: Status | null = null, seenTime = -1, go = 0, doneAt = 0, wide: boolean | null = null, failed = 0, corrected = -Infinity
     const t0 = performance.now()
@@ -55,7 +55,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
       const t = performance.now(), el = video.current!
       if (doneAt) { if (t - doneAt > 1800) end(); return }
       let raw: Frame | null
-      if (SIM) raw = { ...simulateExercise(id, side, go ? (t - go) / 1000 : -1 - (t - t0) / 1e6, SIM, 1280, 720, 2), t }
+      if (SIM) raw = { ...simulateExercise(id, side, go ? (t - go) / 1000 : -1 - (t - t0) / 1e6, SIM, 1280, 720, 2, gentle), t }
       else {
         if (el.currentTime === seenTime) return // no new picture yet
         seenTime = el.currentTime
@@ -92,7 +92,7 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
     }
     raf = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(raf)
-  }, [ready, paused, review, id, side, target, loaded, intro, say, turn, attempt, user, like, video, source, fail, voice, mode])
+  }, [ready, paused, review, id, side, target, loaded, gentle, intro, say, turn, attempt, user, like, video, source, fail, voice, mode])
 
   const pause = (why: 'pause' | 'hurt') => { voice.current.stop(); setPaused(why) }
   const again = () => { setStatus(null); setTally(null); setAttempt(n => n + 1); setPaused(false) }
@@ -130,31 +130,33 @@ export function CoachStage({ set, turn, step, overlay, voice, hurt, onEnd, onExi
 /** Repetitions, or seconds, to try a correction right away. */
 const FEW = { reps: 3, hold: 10 }
 /** One exercise from the plan. Does the left side, then the right, then reviews. */
-export function Coach({ id, unsteady, next, gentler, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; /** Where to go after this exercise. */ next?: { label: string; go: () => void }; /** A gentler exercise, offered when a second try doesn’t work either. */ gentler?: { label: string; go: () => void }; onExit: () => void; /** After every full set. */ onSet?: (side: Side, sum: SetSummary) => void; onHurt?: () => void }) {
+export function Coach({ id, unsteady, next, gentler, onExit, onSet, onHurt }: { id: CoachId; unsteady: boolean; /** Where to go after this exercise. */ next?: { label: string; go: () => void }; /** A gentler exercise, offered when a second try doesn’t work either. */ gentler?: { label: string; go: () => void }; onExit: () => void; /** After every full set. */ onSet?: (side: Side, sum: SetSummary, easy: boolean) => void; onHurt?: () => void }) {
   const spec = COACHED[id]!, total = spec.sides ? 2 : 1, few = FEW[spec.mode], voice = useRef(new Voice())
   const [turn, setTurn] = useState(0) // counts up through left, right, left, right
   const [sets, setSets] = useState<(DoneSet & { trace: Trace })[]>([])
   const [review, setReview] = useState(false)
+  const [easy, setEasy] = useState(false)
   const [fix, setFix] = useState('') // the cue being practised in a short set
   const side: Side = spec.sides && turn % 2 ? 'R' : 'L', sideName = spec.sides ? (side === 'L' ? 'left' : 'right') : '', mine = sets.slice(-total), tips = tipsOf(mine)
   const end = (sum: SetSummary, trace: Trace) => {
     const all = [...sets, { side: sideName, sum, trace }]
     setSets(all)
-    if (!fix) onSet?.(side, sum) // a few repetitions of practice are not a set
+    if (!fix) onSet?.(side, sum, easy) // a few repetitions of practice are not a set
     if ((turn + 1) % total !== 0) { setTurn(turn + 1); return }
     const now = all.slice(-total), tip = tipsOf(now)[0]?.tip
     voice.current.say(now.every(s => !s.sum.done && !s.sum.missed) ? 'I couldn’t see enough that time.' : `Set finished. ${wentWell(now, all.slice(-2 * total, -total)) ?? ''} ${tip ? `Next, fix this. ${tip}` : 'Good form.'}`)
     setReview(true)
   }
-  const stuck = !!fix && !mine.some(s => s.sum.done) && mine.some(s => s.sum.missed)
+  const none = !mine.some(s => s.sum.done) && mine.some(s => s.sum.missed), stuck = none && (!!fix || easy)
+  const shift = (to: boolean) => { setEasy(to); go('') }
   const go = (cue: string) => { setFix(cue); setTurn(turn + 1); setReview(false) }
   if (unsteady) return <main className="narrow"><h1>Do this one with someone nearby</h1><p>You said you’ve fallen or often feel unsteady, so the app won’t coach you through standing on one leg.</p><button className="primary" onClick={onExit}>Back</button></main>
-  return <CoachStage set={{ id, side, target: fix ? few : undefined, intro: turn === 0 ? 9000 : fix ? 5000 : 7000, say: fix ? `${spec.sides ? `Your ${sideName} side. ` : ''}${few}${spec.mode === 'hold' ? ' seconds' : ''} more. Remember: ${fix}.` : undefined }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
-    step={[sideName && `${sideName === 'left' ? 'Left' : 'Right'} side`, fix ? `Practise: ${fix}` : `Set ${Math.floor(turn / total) + 1}`].filter(Boolean).join(', ')}
+  return <CoachStage set={{ id, side, gentle: easy, target: fix ? few : undefined, intro: turn === 0 ? 9000 : fix ? 5000 : 7000, say: fix ? `${spec.sides ? `Your ${sideName} side. ` : ''}${few}${spec.mode === 'hold' ? ' seconds' : ''} more. Remember: ${fix}.` : undefined }} turn={turn} voice={voice} onEnd={end} onExit={onExit}
+    step={[sideName && `${sideName === 'left' ? 'Left' : 'Right'} side`, easy && 'Easier version', fix ? `Practise: ${fix}` : `Set ${Math.floor(turn / total) + 1}`].filter(Boolean).join(', ')}
     hurt={back => <><h2>Stop there and rest</h2><p>Leave this exercise out for now. If the pain is sharp, or doesn’t settle, see a physiotherapist or doctor before you try it again.</p>
       <button className="primary" onClick={() => { onHurt?.(); onExit() }}>End this exercise</button><button onClick={back}>Pressed by mistake</button></>}
     overlay={review && <><SetReview sets={sets} now={total} stuck={stuck} />
-      <div className="nexts">{stuck && gentler && <button className="go" onClick={gentler.go}>{gentler.label}</button>}{tips[0] ? <button className={stuck && gentler ? '' : 'go'} onClick={() => go(tips[0].cue)}>Try {few}{spec.mode === 'hold' ? ' seconds' : ''} more with this fix</button> : <button className="go" onClick={() => go('')}>{mine.some(s => s.sum.done) ? 'Do another set' : 'Try again'}</button>}
+      <div className="nexts">{stuck && gentler && <button className="go" onClick={gentler.go}>{gentler.label}</button>}{none && !easy && <button className={stuck && gentler ? '' : 'go'} onClick={() => shift(true)}>Do the easier version</button>}{easy && !none && mine.every(s => !s.sum.missed && s.sum.done) && <button className="go" onClick={() => shift(false)}>Try the full version</button>}{tips[0] ? <button className={none ? '' : 'go'} onClick={() => go(tips[0].cue)}>Try {few}{spec.mode === 'hold' ? ' seconds' : ''} more with this fix</button> : <button className={easy && !none ? '' : 'go'} onClick={() => go('')}>{mine.some(s => s.sum.done) ? 'Do another set' : 'Try again'}</button>}
         {next && <button onClick={next.go}>{next.label}</button>}<button onClick={onExit}>Finish</button></div>
       <p className="quiet"><b>Not checked:</b> {spec.blind}</p><WrongReport name={INFO[id].name} sets={mine} /></>} />
 }

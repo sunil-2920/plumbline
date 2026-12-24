@@ -1,3 +1,4 @@
+import { isCoached } from '../coach/coach'
 import type { CheckId } from './checks'
 import { checkById, HOLD_S } from './checks'
 import { EXERCISES, type Area, type ExerciseId } from './exercises'
@@ -13,7 +14,7 @@ export const LIMITS = {
   headForward: [22, 32],
   kneeIn: [6, 11],           // % of leg length
   shift: [6, 10],            // % of leg length
-  trunk: [48, 60], heelLift: [10, 18],
+  /* Past the second number the squat coach stops counting, so the report must not call it slight. */ trunk: [48, 56], heelLift: [10, 18],
   armMin: [160, 145], arch: [12, 20],
   shinMin: [35, 28], shinDiff: [7, 12],
   erMin: [75, 55], irMin: [50, 35], rotDiff: [15, 25],
@@ -57,6 +58,8 @@ export const HURT_AREAS: Record<CheckId, Area[]> = {
   walk: ['hip', 'knee', 'ankle'], lungeL: ['knee', 'hip'], lungeR: ['knee', 'hip'], slSquatL: ['knee', 'hip'], slSquatR: ['knee', 'hip'], armsOut: ['shoulder', 'neck'], handBack: ['shoulder'], balanceL: ['hip', 'ankle', 'knee'], balanceR: ['hip', 'ankle', 'knee'],
 }
 
+/** Left and right versions of a finding share a name. */
+export const groupOf = (f: Finding) => f.id.replace(/(-left|-right|-diff|Diff|[LR])$/, '')
 export function buildReport(results: CheckResult[]): Report {
   const by = new Map(results.map(r => [r.id, r]))
   const usable = (id: CheckId) => { const r = by.get(id); return r && !r.hurt && r.quality !== 'poor' ? r : undefined }
@@ -96,7 +99,7 @@ export function buildReport(results: CheckResult[]): Report {
     const a = level(kl, LIMITS.kneeIn), b = level(kr, LIMITS.kneeIn), which = a && b ? 'Both knees move' : a ? 'Left knee moves' : 'Right knee moves'
     add({ id: 'knees', title: `${which} inward when you squat`, level: a === 'clear' || b === 'clear' ? 'clear' : a ?? b, from: ['squatFront'],
       seen: `At the bottom, the left knee was ${r0(Math.max(0, kl))}% and the right ${r0(Math.max(0, kr))}% of leg length inside the ankle.`,
-      means: stiff ? 'Hip control and your limited ankle bend could both play a part.' : 'This often reflects hip strength or control.', confidence: conf(['squatFront']), exercises: ['bandWalk', 'clamshell', 'stepDown'] }, 'Your knees track well over your feet')
+      means: stiff ? 'Hip control and your limited ankle bend could both play a part.' : 'This often reflects hip strength or control.', confidence: conf(['squatFront']), exercises: ['stepDown', 'bandWalk', 'clamshell'] }, 'Your knees track well over your feet')
   }
   const shift = get('squatFront', 'shift')
   if (shift !== undefined) add({ id: 'shift', title: `You shift to your ${LR(shift)} when you squat`, level: level(Math.abs(shift), LIMITS.shift), from: ['squatFront'], seen: `Your hips moved ${r0(Math.abs(shift))}% of leg length to the ${LR(shift)}.`,
@@ -104,7 +107,7 @@ export function buildReport(results: CheckResult[]): Report {
 
   const arm = get('overhead', 'arm'), arch = get('overhead', 'arch')
   if (arm !== undefined) add({ id: 'arm', title: 'Overhead reach is limited', level: level(arm, LIMITS.armMin), from: ['overhead'], seen: `Your arm reached ${r0(arm)}° from your trunk. Straight up is 180°.`,
-    means: 'Tight lats, a stiff upper back or a stiff shoulder can each limit this.', confidence: conf(['overhead']), exercises: ['latStretch', 'wallSlide', 'thoracic'] }, `Good overhead reach (${r0(arm)}°)`)
+    means: 'Tight lats, a stiff upper back or a stiff shoulder can each limit this.', confidence: conf(['overhead']), exercises: ['wallAngel', 'latStretch', 'wallSlide', 'thoracic'] }, `Good overhead reach (${r0(arm)}°)`)
   if (arch !== undefined && level(arch, LIMITS.arch)) findings.push({ id: 'arch', title: 'You lean back to get your arms up', level: level(arch, LIMITS.arch)!, from: ['overhead'], seen: `Your trunk tipped back ${r0(arch)}° as you reached.`,
     means: 'Your back may be making up for limited shoulder or upper-back movement.', confidence: conf(['overhead']), exercises: ['deadBug', 'thoracic', 'latStretch'] })
 
@@ -178,7 +181,7 @@ export function buildReport(results: CheckResult[]): Report {
     const where = tips < 5 ? 'about your ankles' : tips < 25 ? 'your lower shins' : tips < 45 ? 'your upper shins' : 'your knees or above'
     add({ id: 'fold', title: 'Forward bend is limited', level: level(fold, LIMITS.foldMin), from: ['fold'], seen: `With straight knees, your fingertips reached ${where}.`,
       means: tightHam ? 'Your hamstring check was also short, so hamstrings are a likely reason.' : hams.some(v => v !== undefined) ? 'Your hamstrings did well sitting down, so stiffness in your back or hips is more likely.' : 'Hamstrings, hips or back can all limit this. The hamstring check would help tell them apart.',
-      confidence: conf(['fold']), exercises: tightHam ? ['hamStretch', 'hinge'] : ['hinge', 'openBook'] }, 'Good forward bend')
+      confidence: conf(['fold']), exercises: tightHam ? ['hamStretch', 'hinge'] : hams.some(v => v !== undefined) ? ['hinge'] : ['hinge', 'hamStretch'] }, 'Good forward bend')
   }
 
   const st = get('postureFront', 'shoulderTilt'), ht = get('postureFront', 'hipTilt')
@@ -186,7 +189,7 @@ export function buildReport(results: CheckResult[]): Report {
     // If shoulders and hips slope the same way by the same amount, the camera is the likelier culprit.
     const crooked = Math.abs(st) > 2 && Math.abs(st - ht) < 1.5
     const note = crooked ? 'Your shoulders and hips slope equally, so the camera itself may be tilted. Level it and repeat before reading into this.' : 'Small differences are normal and often harmless. This matters mainly if that side also feels stiff or sore.'
-    add({ id: 'shoulders', title: `${LR(st) === 'left' ? 'Left' : 'Right'} shoulder sits higher`, level: level(Math.abs(st), LIMITS.shoulderTilt), from: ['postureFront'], seen: `Shoulder line sloped ${Math.abs(st).toFixed(1)}°.`, means: note, confidence: conf(['postureFront'], crooked), exercises: crooked ? [] : ['wallSlide', 'thoracic'] }, 'Your shoulders are level')
+    add({ id: 'shoulders', title: `${LR(st) === 'left' ? 'Left' : 'Right'} shoulder sits higher`, level: level(Math.abs(st), LIMITS.shoulderTilt), from: ['postureFront'], seen: `Shoulder line sloped ${Math.abs(st).toFixed(1)}°.`, means: note, confidence: conf(['postureFront'], crooked), exercises: crooked ? [] : ['wallAngel', 'wallSlide', 'thoracic'] }, 'Your shoulders are level')
     add({ id: 'hips', title: `${LR(ht) === 'left' ? 'Left' : 'Right'} hip sits higher`, level: level(Math.abs(ht), LIMITS.hipTilt), from: ['postureFront'], seen: `Hip line sloped ${Math.abs(ht).toFixed(1)}°.`, means: note, confidence: conf(['postureFront'], true), exercises: crooked ? [] : ['clamshell', 'singleLeg'] }, 'Your hips are level')
   }
   const head = get('postureSide', 'headForward')
@@ -207,14 +210,15 @@ export function buildReport(results: CheckResult[]): Report {
   // Left and right versions of a problem count once. Each pick lowers the value of problems it already helps,
   // so a short plan covers the main problems instead of piling onto one joint.
   const need = new Map<string, { worth: number; f: Finding }>()
-  for (const f of findings) { const g = f.id.replace(/(-left|-right|-diff|Diff|[LR])$/, ''); if (!need.has(g)) need.set(g, { worth: rank(f), f }) }
+  for (const f of findings) { const g = groupOf(f); if (!need.has(g)) need.set(g, { worth: rank(f), f }) }
   const plan: Report['plan'] = []
   const open = new Set((Object.keys(EXERCISES) as ExerciseId[]).filter(x => !EXERCISES[x].areas.some(a => avoid.has(a))))
   while (plan.length < 6) {
     let top: { id: ExerciseId; n: number; helps: { worth: number; f: Finding }[] } | null = null
     for (const id of open) {
       const helps = [...need.values()].filter(x => x.f.exercises.includes(id))
-      const n = helps.reduce((t, x) => t + x.worth * (1 - x.f.exercises.indexOf(id) * 0.25), 0)
+      // When two would help about equally, the one the camera can coach is worth more.
+      const n = helps.reduce((t, x) => t + x.worth * (1 - x.f.exercises.indexOf(id) * 0.25), 0) * (isCoached(id) ? 1.4 : 1)
       if (n > (top?.n ?? 0)) top = { id, n, helps }
     }
     if (!top) break

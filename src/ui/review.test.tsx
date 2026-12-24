@@ -37,6 +37,10 @@ describe('the result of a set', () => {
     expect(wentWell([one({ done: 3 })], [one({ done: 2, missed: 6 })])).toBe('Better: 3 of 3 counted, up from 2 of 8.')
     expect(wentWell([one({ done: 1, missed: 5 })], [one({ done: 2, missed: 6 })])).toBeUndefined()
   })
+  it('says which side did well', () => {
+    const a = one({ done: 3, well: 'You kept your trunk upright every time.' }), b = one({ done: 3, well: '3 repetitions had good form.' })
+    expect(wentWell([{ ...a, side: 'left' }, { ...b, side: 'right' }])).toBe('Left side: you kept your trunk upright every time.'); expect(wentWell([{ ...a, side: 'left' }, { ...a, side: 'right' }])).toBe('You kept your trunk upright every time.')
+  })
   it('mentions using less weight only when there is one', () => {
     for (const id of Object.keys(COACHED) as (keyof typeof COACHED)[]) for (const f of COACHED[id]!.faults) expect(f.tip.replace(/\{[^}]*\}/g, ''), `${id} ${f.id}`).not.toMatch(/[{}]|less weight|lighter weight/)
     expect(makeCoach('squat', 'L').check.say).not.toMatch(/weight/)

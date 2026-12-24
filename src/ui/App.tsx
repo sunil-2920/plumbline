@@ -4,7 +4,7 @@ import type { ExerciseId } from '../analysis/exercises'
 import { buildReport } from '../analysis/findings'
 import type { CheckResult } from '../analysis/runner'
 import { isCoached } from '../coach/coach'
-import { addSet, begin, clearDaily, dayOf, due, isDone, leaveOut, loadDays, loadProgrammes, ONE_LEG, planOn, saveDays, saveProgrammes, STARTER, tick, type Days, type Item, type Programme } from '../plan/daily'
+import { addSet, addTimed, begin, clearDaily, dayOf, due, isDone, leaveOut, loadDays, loadProgrammes, ONE_LEG, planOn, saveDays, saveProgrammes, STARTER, streak, tick, type Days, type Item, type Programme } from '../plan/daily'
 import { sessions } from '../workout/log'
 import { INFO, type CoachId } from '../workout/moves'
 import { SIM } from './camera'
@@ -18,14 +18,15 @@ import { Library } from './Library'
 import { Live } from './Live'
 import { Progress } from './Progress'
 import { ReportView } from './ReportView'
+import { Session } from './Session'
 import { Shell } from './Shell'
 import { NATIVE } from './native'
-import { NoPlan, Today } from './Today'
+import { NoPlan, Today, workoutDays } from './Today'
 import { welcomed, Welcome } from './Welcome'
 import { Workout } from './Workout'
 
 const FLAGS = ['Chest pain, or dizziness or fainting', 'Surgery, a fracture or a serious injury in the last 3 months', 'New numbness, tingling or weakness in an arm or leg', 'New loss of bladder or bowel control', 'Severe pain, or pain that wakes you at night', 'A doctor has told me not to exercise']
-const PAGES = { about: 'Everform: good form, every rep', welcome: 'Welcome', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout' }
+const PAGES = { about: 'Everform: good form, every rep', welcome: 'Welcome', today: 'Today', check: 'Check', train: 'Train', exercises: 'Exercises', exercise: 'Exercise', progress: 'Progress', safety: 'Before you move', stop: 'See a professional first', live: 'Body check', report: 'Your report', coach: 'Coach', workout: 'Workout', session: 'Today’s session' }
 type Page = keyof typeof PAGES
 const isPage = (p: string): p is Page => Object.hasOwn(PAGES, p)
 const isExercise = (x?: string): x is CoachId => !!x && Object.hasOwn(INFO, x)
@@ -87,7 +88,9 @@ export function App() {
   }
   if (page === 'live' && run.length) return <Live ids={run} onDone={done} onExit={exit} />
   if (page === 'coach' && isExercise(arg) && (safe || inPlan(arg))) return <Coach key={arg} id={arg} next={after(arg)} gentler={arg === 'squat' ? { label: 'Try squats to a chair', go: () => go('coach/gobletSquat', true) } : undefined} unsteady={unsteady && (ONE_LEG as CoachId[]).includes(arg)} onExit={() => { if (inPlan(arg) && isDone(arg as ExerciseId, days[now]?.[arg as ExerciseId])) go('today', true); else back(`exercise/${arg}`) }}
-    onSet={(side, sum) => { record((d, t) => addSet(d, t, arg, side, sum)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
+    onSet={(side, sum, easy) => { record((d, t) => addSet(d, t, arg, side, sum, easy)) }} onHurt={() => { if (inPlan(arg)) changePlan(leaveOut(programmes, arg as ExerciseId, true)) }} />
+  if (page === 'session' && current) return <Session items={due(programmes, now)} log={days[now] ?? {}} streak={streak(programmes, days, workoutDays(), now).now} onExit={() => go('today', true)} onSet={(id, side, sum, easy) => record((d, t) => addSet(d, t, id, side, sum, easy))} onTimed={id => record((d, t) => addTimed(d, t, id))}
+    onHurt={id => changePlan(leaveOut(programmes, id, true))} />
   if (page === 'welcome') return <Welcome minutes={mins(QUICK, unsteady)} onTry={() => { history.replaceState(null, '', '#/exercise/squat'); coach('squat') }} onCheck={() => go('check', true)} onLook={() => go('today', true)} />
   if (page === 'about') return <Landing returning={returning || !!current} />
   if (page === 'stop') return <main className="page narrow"><h1>Please see a professional first</h1><p>What you ticked needs a person to look at it before you do movement tests.</p>
@@ -105,7 +108,7 @@ export function App() {
       plan={item && { why: item.why, done: isDone(id, d), ticked: !!d?.ticked, out: current!.out.includes(id), onTick: () => record((x, t) => tick(x, t, id)), onOut: out => changePlan(leaveOut(programmes, id, out)) }} /></Shell> }
   if (page === 'progress') return <Shell tab="progress"><Progress programmes={programmes} days={days} past={past} onForgetPlan={() => { clearDaily(); setProgrammes([]); setDays({}) }} onForgetChecks={() => { clearVisits(); setPast([]) }} /></Shell>
   if (page === 'report' && results.length) return <Shell tab="check"><ReportView onDaily={daily} hasDaily={!!current} key={results.map(r => r.id + r.quality).join()} results={results} before={before} unsteady={unsteady} onHome={() => go('today')} onCoach={coach} onRedo={x => guard(() => { setRedo(true); setRun(x); go('live') })} /></Shell>
-  if (page === 'today' || page === 'exercise' || page === 'coach') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={id => (isCoached(id) ? coach(id) : go(`exercise/${id}`))} /> : <NoPlan minutes={mins(QUICK, unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
+  if (page === 'today' || page === 'session' || page === 'exercise' || page === 'coach') return <Shell tab="today">{current ? <Today programmes={programmes} days={days} onStart={() => go('session')} /> : <NoPlan minutes={mins(QUICK, unsteady)} onGeneral={() => guard(u => daily(STARTER, u))} />}</Shell>
   return <Shell tab="check"><CheckPage picked={picked} unsteady={unsteady} past={past} hasReport={results.length > 0} onPick={setPicked}
     onStart={() => guard(u => { const ids = idsFor(picked, u); if (!ids.length) return go('check', true); setRedo(false); setResults([]); setRun(ids); go('live', !safe) })} /></Shell>
 }
