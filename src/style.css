@@ -5,7 +5,7 @@
   --live:#ff7a3d; --good:#7fd1ae; --stop:#ff9d92; --t1:#2b7f88; --t2:#113e46; --r:20px; --gut:20px; --font:"Figtree Variable",system-ui,sans-serif; --num:"Barlow Condensed",sans-serif;
   color-scheme:dark; font:400 17px/1.47 var(--font); color:var(--text); background:var(--bg)
 }
-.tone { --t1:#2b7f88; --t2:#113e46 } .t-neck { --t1:#8464c4; --t2:#38275f } .t-shoulder { --t1:#3f84d6; --t2:#17396e } .t-trunk { --t1:#1f929a; --t2:#0d434b } .t-hip { --t1:#bd4f82; --t2:#54203f } .t-knee { --t1:#3d9b68; --t2:#154630 } .t-ankle { --t1:#6470d8; --t2:#292d6c }
+.tone { --t1:#2b7f88; --t2:#113e46 } .t-neck { --t1:#655392; --t2:#2a2547 } .t-shoulder { --t1:#41699c; --t2:#1b3352 } .t-trunk { --t1:#2c7078; --t2:#113940 } .t-hip { --t1:#8c4a6b; --t2:#3f2338 } .t-knee { --t1:#3f7a5b; --t2:#173a2d } .t-ankle { --t1:#545c9c; --t2:#252a4c }
 * { box-sizing:border-box } [hidden] { display:none!important }
 html { overscroll-behavior-y:none } button,a,summary,label,.appbar,.top,.figure,.poster { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
 body { margin:0; background:var(--bg); padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left) }
